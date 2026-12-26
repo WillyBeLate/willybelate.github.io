@@ -1,19 +1,382 @@
-<!DOCTYPE html>
-<html lang="de">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
-<title>Bald geht's los</title>
-<style>
-html,body{margin:0;height:100%}
-body{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:30px;box-sizing:border-box;text-align:center;color:#fff;background:linear-gradient(160deg,#d4145a,#7f00ff);font-family:system-ui,-apple-system,sans-serif}
-h1{margin:0;font-size:36px;line-height:1.15}
-p{margin:0;font-size:18px}
-</style>
-</head>
-<body>
-<h1>Hier wartet bald eine Überraschung</h1>
-<p>Schau später noch einmal vorbei.</p>
-</body>
-</html>
+<title>Unser Jahr 2026 · Willy &amp; Lotte</title><style>
+html,body{margin:0;height:100%;background:#000;color:#fff;overflow:hidden;font-family:system-ui,-apple-system,sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+#st{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;touch-action:none}
+#cv{width:min(100vw,56.25dvh);height:auto;aspect-ratio:9/16;display:block}
+#bars{position:fixed;top:max(10px,env(safe-area-inset-top));left:10px;right:10px;display:flex;gap:4px;z-index:3}
+#bars div{flex:1;height:3px;background:rgba(255,255,255,.35);border-radius:2px;overflow:hidden}
+#bars i{display:block;height:100%;width:0;background:#fff}
+.ov{position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:linear-gradient(160deg,#ff5f6d,#7f00ff);text-align:center;padding:30px}
+.ov h1{font-size:42px;margin:0;line-height:1.1}.ov p{margin:0;opacity:.88;font-size:17px}
+.btn{display:inline-block;margin-top:14px;background:#fff;color:#1a1a2e;padding:14px 28px;border-radius:999px;font-size:17px;font-weight:700;border:0;cursor:pointer}
+#end{display:none;justify-content:flex-start;overflow-y:auto;-webkit-user-select:auto;user-select:auto;padding:calc(env(safe-area-inset-top) + 28px) 18px 40px}
+#end h2{margin:0;font-size:30px}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:14px;width:100%;max-width:720px;margin-top:10px}
+#grid figure{margin:0;display:flex;flex-direction:column;gap:6px}
+#grid img{width:100%;border-radius:12px;display:block;-webkit-touch-callout:default}
+#grid button{background:rgba(255,255,255,.2);color:#fff;border:0;border-radius:999px;padding:9px;font-size:14px;font-weight:600;cursor:pointer}
+</style></head><body>
+<div id="bars"></div><div id="st"><canvas id="cv"></canvas></div>
+<div class="ov" id="start"><h1>Unser Jahr 2026</h1><p>Willy &amp; Lotte</p><p style="font-size:14px">1. Januar 2026 – 12. Dezember 2026</p><span class="btn">Tippen zum Starten</span><p style="font-size:13px;margin-top:18px;opacity:.75">Rechts tippen: weiter · Links tippen: zurück · Gedrückt halten: Pause</p></div>
+<div class="ov" id="end"><h2>Eure Folien</h2><p>Tippe auf „Speichern“ – oder halte ein Bild gedrückt und wähle „Zu Fotos hinzufügen“.</p>
+<div><button class="btn" id="again">Nochmal ansehen</button> <button class="btn" id="all">Alle speichern</button></div><div id="grid"></div></div>
+<script>
+window.RND = (() => {
+'use strict';
+const W = 1080, H = 1920;
+const FONT = "system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif";
+const PAL = [['#ff5f6d','#ffc371'],['#7f00ff','#e100ff'],['#00c6ff','#0072ff'],['#f7971e','#d4145a'],['#11998e','#38ef7d'],['#fc466b','#3f5efb'],['#8e2de2','#4a00e0'],['#ee0979','#ff6a00'],['#3a1c71','#d76d77'],['#0f2027','#2c5364'],['#c94b4b','#4b134f'],['#1fa2ff','#a6ffcb']];
+const WD = ['Mo','Di','Mi','Do','Fr','Sa','So'];
+const DARK = '#1a1a2e', SOFT = 'rgba(255,255,255,.85)', CARD = 'rgba(255,255,255,.16)';
+const fmt = n => Math.round(n).toLocaleString('de-DE');
+const cl = x => x < 0 ? 0 : x > 1 ? 1 : x;
+const eo = x => 1 - Math.pow(1 - x, 3);
+const eb = x => { if (x <= 0) return 0; const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); };
+let NOW = 0;
+const P = (d, dur = .7) => eo(cl((NOW - d) / dur));   // sanft
+const B = (d, dur = .6) => eb(cl((NOW - d) / dur));   // mit Federn
+const CNT = (d, dur = 1.6) => eo(cl((NOW - d) / dur)); // Hochzählen
+
+function rr(ctx, x, y, w, h, r, fill) {
+  if (w <= 0 || h <= 0) return;
+  r = Math.min(r, h / 2, w / 2);
+  ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); ctx.fillStyle = fill; ctx.fill();
+}
+function wrapLines(ctx, str, maxW) {
+  const out = [];
+  for (const para of String(str).split('\n')) {
+    let line = '';
+    for (const w of para.split(' ')) {
+      const test = line ? line + ' ' + w : w;
+      if (ctx.measureText(test).width > maxW && line) { out.push(line); line = w; } else line = test;
+    }
+    out.push(line);
+  }
+  return out;
+}
+function T(ctx, str, x, y, size, o = {}) {
+  ctx.font = `${o.w || 800} ${size}px ${FONT}`;
+  ctx.textAlign = o.a || 'left'; ctx.textBaseline = 'alphabetic';
+  const lines = wrapLines(ctx, String(str), o.max || (W - 160)), lh = o.lh || size * 1.18;
+  const p = o.p == null ? 1 : o.p;
+  if (p > 0) {
+    ctx.save(); ctx.globalAlpha *= cl(p);
+    ctx.translate(o.dx ? (1 - p) * o.dx : 0, (1 - p) * (o.dy == null ? 50 : o.dy));
+    ctx.fillStyle = o.c || '#fff';
+    lines.forEach((l, k) => ctx.fillText(l, x, y + k * lh));
+    ctx.restore();
+  }
+  return y + (lines.length - 1) * lh;
+}
+function fit(ctx, str, maxW, size, weight = 900) {
+  do { ctx.font = `${weight} ${size}px ${FONT}`; if (ctx.measureText(str).width <= maxW) return size; size -= 6; } while (size > 30);
+  return size;
+}
+function emo(ctx, e, x, y, size, sc) {
+  if (sc <= 0) return;
+  ctx.save(); ctx.translate(x, y); ctx.scale(sc, sc); ctx.globalAlpha *= cl(sc * 1.4);
+  ctx.font = `400 ${size}px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff';
+  ctx.fillText(e, 0, 0); ctx.restore();
+}
+function hearts(ctx, n, al) {
+  ctx.save(); ctx.fillStyle = '#fff'; ctx.textAlign = 'center';
+  for (let j = 0; j < n; j++) {
+    const sp = 60 + (j * 53) % 90, sz = 34 + (j * 29) % 60;
+    const x = (j * 137.5) % W + Math.sin(NOW * 1.3 + j) * 25, y = H + 100 - ((NOW * sp + j * 173) % (H + 200));
+    ctx.globalAlpha = al * (.4 + .6 * ((j * 7) % 10) / 10);
+    ctx.font = `400 ${sz}px ${FONT}`; ctx.fillText('♥', x, y);
+  }
+  ctx.restore();
+}
+function frame(ctx, i, n, g, bars, label) {
+  const p = PAL[i % PAL.length];
+  const gr = ctx.createLinearGradient(0, 0, W, H); gr.addColorStop(0, p[0]); gr.addColorStop(1, p[1]);
+  ctx.fillStyle = gr; ctx.fillRect(0, 0, W, H);
+  ctx.save(); ctx.fillStyle = '#fff';
+  ctx.globalAlpha = .13;
+  ctx.beginPath(); ctx.arc(W * .92 + Math.sin(g * .5) * 60, H * .13 + Math.cos(g * .4) * 50, 280 + Math.sin(g * .7) * 20, 0, 7); ctx.fill();
+  ctx.beginPath(); ctx.arc(W * .04 + Math.cos(g * .35) * 70, H * .9 + Math.sin(g * .45) * 60, 360 + Math.cos(g * .6) * 25, 0, 7); ctx.fill();
+  ctx.globalAlpha = .06;
+  ctx.beginPath(); ctx.arc(W * .5 + Math.sin(g * .3) * 300, H * .5 + Math.cos(g * .25) * 420, 220, 0, 7); ctx.fill();
+  ctx.restore();
+  if (bars) {
+    const gap = 8, bw = (W - 120 - gap * (n - 1)) / n;
+    for (let k = 0; k < n; k++) rr(ctx, 60 + k * (bw + gap), 50, bw, 8, 4, k <= i ? 'rgba(255,255,255,.95)' : 'rgba(255,255,255,.35)');
+  }
+  T(ctx, label, W / 2, H - 70, 32, {w: 500, a: 'center', c: 'rgba(255,255,255,.75)', max: W - 120});
+}
+function layCloud(ctx, words, x0, y0, w, h) {
+  const out = []; if (!words.length) return out;
+  const max = words[0][1], min = words[words.length - 1][1];
+  const placed = [], cx = x0 + w / 2, cy = y0 + h / 2;
+  words.forEach(([wd, c], i) => {
+    const size = 36 + 124 * Math.sqrt((c - min) / Math.max(1, max - min));
+    ctx.font = `800 ${size}px ${FONT}`;
+    const tw = ctx.measureText(wd).width, th = size * .95;
+    if (tw > w) return;
+    for (let t = 0; t < 2500; t++) {
+      const ang = t * .3, r = 3.2 * ang;
+      if (r > Math.max(w, h)) break;
+      const x = cx + r * Math.cos(ang) - tw / 2, y = cy + r * Math.sin(ang) * 1.25 - th / 2;
+      if (x < x0 || y < y0 || x + tw > x0 + w || y + th > y0 + h) continue;
+      const bx = {x: x - 8, y: y - 4, w: tw + 16, h: th + 8};
+      if (placed.some(p => bx.x < p.x + p.w && bx.x + bx.w > p.x && bx.y < p.y + p.h && bx.y + bx.h > p.y)) continue;
+      placed.push(bx);
+      out.push({wd, x, y, size, tw, th, col: ['#fff', 'rgba(255,255,255,.82)', 'rgba(255,255,255,.62)', DARK][i % 4]});
+      break;
+    }
+  });
+  return out;
+}
+function title2(ctx, a, b, y = 380) { T(ctx, a, 80, y, 92, {p: P(0)}); if (b) T(ctx, b, 80, y + 110, 92, {p: P(.15)}); }
+
+const FN = {
+  intro(ctx, s) {
+    s.lines.forEach((t, k) => { const fs = fit(ctx, t, W - 160, 200); T(ctx, t, 80, 520 + k * 210, fs, {w: 900, c: k === 2 ? SOFT : '#fff', p: P(.15 + k * .2, .8), dy: 90}); });
+    T(ctx, s.sub, 80, 1220, 66, {w: 700, p: P(1.0)});
+    T(ctx, 'Ein Rückblick in Nachrichten', 80, 1310, 46, {w: 400, c: SOFT, p: P(1.25)});
+    const pr = P(1.6);
+    if (pr > 0) { ctx.save(); ctx.globalAlpha = cl(pr); rr(ctx, 80, 1420, W - 160, 150, 34, CARD); ctx.restore(); }
+    T(ctx, 'Zeitraum', 120, 1480, 36, {w: 500, c: SOFT, p: pr, dy: 0});
+    T(ctx, s.range, 120, 1540, 48, {w: 800, p: pr, dy: 0, max: W - 240});
+  },
+  total(ctx, s) {
+    T(ctx, 'Ihr habt euch', 80, 480, 72, {w: 600, p: P(0)});
+    const fs = fit(ctx, fmt(s.n), W - 160, 270);
+    T(ctx, fmt(s.n * CNT(.4, 1.8)), 80, 480 + fs + 20, fs, {w: 900, p: P(.3, .4), dy: 30});
+    let y = T(ctx, 'Nachrichten geschrieben.', 80, 480 + fs + 130, 72, {w: 600, p: P(.8)});
+    y = T(ctx, s.l2, 80, y + 150, 50, {w: 500, c: SOFT, p: P(2.1)});
+    y = T(ctx, s.l3, 80, y + 90, 50, {w: 500, c: SOFT, p: P(2.5)});
+    if (s.l4) T(ctx, s.l4, 80, y + 90, 50, {w: 500, c: SOFT, p: P(2.9)});
+  },
+  who(ctx, s) {
+    T(ctx, 'Wer schreibt mehr?', 80, 420, 92, {p: P(0)});
+    s.p.forEach(([name, n, share], k) => {
+      const y = 640 + k * 300, d = .4 + k * .35, a = P(d), g = CNT(d + .2, 1.4);
+      T(ctx, name, 80, y, 62, {w: 800, p: a});
+      T(ctx, fmt(n * g), W - 80, y, 46, {a: 'right', w: 500, c: SOFT, p: a});
+      ctx.save(); ctx.globalAlpha = a;
+      rr(ctx, 80, y + 35, W - 160, 100, 50, 'rgba(255,255,255,.22)');
+      const full = Math.max(170, (W - 160) * share);
+      rr(ctx, 80, y + 35, 100 + (full - 100) * g, 100, 50, '#fff');
+      ctx.restore();
+      T(ctx, Math.round(share * 100 * g) + ' %', 120, y + 104, 50, {w: 900, c: DARK, p: a, dy: 0});
+    });
+    T(ctx, 'Romanschreiber:in des Jahres', 80, 1300, 50, {w: 500, c: SOFT, p: P(2.0)});
+    T(ctx, s.rom, 80, 1420, 100, {w: 900, p: B(2.3), dy: 60});
+    T(ctx, s.romd, 80, 1510, 44, {w: 500, c: SOFT, p: P(2.6)});
+  },
+  pers(ctx, s) {
+    title2(ctx, 'Eure Chat-', 'Persönlichkeiten', 360);
+    s.items.forEach(([lab, who, det], k) => {
+      const y = 560 + k * 315, p = P(.6 + k * .35, .7);
+      if (p <= 0) return;
+      ctx.save(); ctx.globalAlpha = cl(p); ctx.translate((1 - p) * 260, 0);
+      rr(ctx, 80, y, W - 160, 285, 36, CARD);
+      T(ctx, lab, 120, y + 75, 44, {w: 500, c: SOFT});
+      const fs = fit(ctx, who, W - 240, 90);
+      T(ctx, who, 120, y + 75 + fs + 10, fs, {w: 900});
+      T(ctx, det, 120, y + 250, 38, {w: 500, c: SOFT, max: W - 240});
+      ctx.restore();
+    });
+  },
+  heat(ctx, s) {
+    title2(ctx, 'Wann ihr', 'schreibt', 400);
+    const x0 = 170, y0 = 600, cw = (W - 80 - x0) / 24, ch = 92, mx = Math.max(1, ...s.heat.flat());
+    s.heat.forEach((row, r) => {
+      T(ctx, WD[r], 80, y0 + r * ch + 58, 38, {w: 600, c: SOFT, p: P(.3 + r * .05)});
+      row.forEach((v, c) => {
+        const p = P(.4 + r * .06 + c * .035, .5); if (p <= 0) return;
+        const sc = .4 + .6 * p, ww = (cw - 4) * sc, hh = (ch - 8) * sc;
+        rr(ctx, x0 + c * cw + 2 + (cw - 4 - ww) / 2, y0 + r * ch + 4 + (ch - 8 - hh) / 2, ww, hh, 8, `rgba(255,255,255,${((.08 + .92 * v / mx) * cl(p)).toFixed(3)})`);
+      });
+    });
+    [0, 6, 12, 18].forEach(h => T(ctx, h + ' Uhr', x0 + h * cw, y0 + 7 * ch + 50, 32, {w: 500, c: SOFT, p: P(1)}));
+    T(ctx, 'Eure Lieblingszeit', 80, 1400, 48, {w: 500, c: SOFT, p: P(2.2)});
+    T(ctx, s.peak, 80, 1510, 104, {w: 900, p: B(2.5)});
+    T(ctx, s.day, 80, 1610, 46, {w: 500, c: SOFT, p: P(2.9)});
+  },
+  months(ctx, s) {
+    title2(ctx, 'Euer Jahr in', 'Nachrichten', 400);
+    const n = s.s.length, x0 = 80, aw = W - 160, base = 1330, ah = 660;
+    const mx = Math.max(1, ...s.s.map(x => x[1])), slot = aw / n, bw = slot * .7, ls = n > 14 ? 26 : 32;
+    s.s.forEach(([lab, v], k) => {
+      const d = .4 + k * .09, g = eo(cl((NOW - d) / .9)), hgt = Math.max(6, ah * v / mx) * g, x = x0 + k * slot + (slot - bw) / 2;
+      if (g > 0) rr(ctx, x, base - hgt, bw, Math.max(1, hgt), Math.min(18, bw / 2), k === s.bi ? '#fff' : 'rgba(255,255,255,.4)');
+      T(ctx, lab, x + bw / 2, base + 30 + ls, ls, {w: 600, a: 'center', c: SOFT, max: slot + 20, p: P(d)});
+    });
+    const e = .4 + n * .09 + .4;
+    T(ctx, 'Spitzenreiter', 80, 1540, 48, {w: 500, c: SOFT, p: P(e)});
+    T(ctx, s.best, 80, 1640, 90, {w: 900, p: B(e + .3)});
+    T(ctx, s.bestN, 80, 1720, 46, {w: 500, c: SOFT, p: P(e + .6)});
+  },
+  emoji(ctx, s) {
+    title2(ctx, 'Euer Emoji', 'des Jahres');
+    const [e, c] = s.top[0];
+    emo(ctx, e, W / 2, 800, 340, B(.5, .8) * (NOW > 1.3 ? 1 + .04 * Math.sin((NOW - 1.3) * 3.2) : 1));
+    T(ctx, `${fmt(c * CNT(.8, 1.4))}-mal verschickt`, W / 2, 1040, 58, {w: 700, a: 'center', p: P(.8)});
+    const rest = s.top.slice(1);
+    rest.forEach(([e2, c2], k) => {
+      const x = 80 + (W - 160) / rest.length * (k + .5);
+      emo(ctx, e2, x, 1190, 92, B(1.6 + k * .12, .5));
+      T(ctx, fmt(c2), x, 1280, 34, {w: 600, a: 'center', c: SOFT, p: P(1.7 + k * .12)});
+    });
+    if (s.months.length >= 3) {
+      T(ctx, 'Emoji des Monats', 80, 1410, 44, {w: 600, c: SOFT, p: P(2.4)});
+      const cols = 6, cw = (W - 160) / cols;
+      s.months.forEach(([lab, em], k) => {
+        const x = 80 + (k % cols) * cw + cw / 2, y = 1490 + Math.floor(k / cols) * 170, d = 2.6 + k * .08;
+        T(ctx, lab, x, y, 30, {w: 600, a: 'center', c: SOFT, p: P(d)});
+        emo(ctx, em, x, y + 66, 76, B(d + .05, .5));
+      });
+    }
+  },
+  cloud(ctx, s) {
+    title2(ctx, 'Eure Wörter', 'des Jahres');
+    if (!s._lay) s._lay = layCloud(ctx, s.words, 60, 570, W - 120, 1200);
+    s._lay.forEach((o, i) => {
+      const p = B(.5 + i * .045, .55); if (p <= 0) return;
+      const fl = NOW < 50 ? Math.sin(NOW * 1.2 + i) * 4 : 0;
+      ctx.save(); ctx.globalAlpha = cl(p * 1.5);
+      ctx.translate(o.x + o.tw / 2, o.y + o.th / 2 + fl); ctx.scale(p, p);
+      ctx.font = `800 ${o.size}px ${FONT}`; ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillStyle = o.col;
+      ctx.fillText(o.wd, -o.tw / 2, -o.th / 2);
+      ctx.restore();
+    });
+  },
+  insider(ctx, s) {
+    let y = 380;
+    if (s.ins.length) {
+      T(ctx, 'Eure Insider', 80, y, 92, {p: P(0)}); y += 140;
+      s.ins.forEach(([w, c], k) => {
+        const d = .5 + k * .22, fs = fit(ctx, w, W - 400, 76);
+        T(ctx, w, 80, y, fs, {w: 900, p: P(d), dy: 0, dx: -220});
+        T(ctx, `${fmt(c * CNT(d, 1.2))}×`, W - 80, y, 54, {w: 600, a: 'right', c: SOFT, p: P(d + .1)});
+        y += 112;
+      });
+      y += 60;
+    }
+    const d0 = s.ins.length ? .6 + s.ins.length * .22 : .1;
+    if (s.pets.length) {
+      T(ctx, 'Kosenamen', 80, y, s.ins.length ? 72 : 92, {p: P(d0)}); y += 110;
+      s.pets.forEach(([t, line], k) => {
+        const d = d0 + .3 + k * .25;
+        T(ctx, `„${t}“`, 80, y, 64, {w: 900, p: P(d), dy: 0, dx: -220}); y += 62;
+        T(ctx, line, 80, y, 40, {w: 500, c: SOFT, p: P(d + .15)}); y += 100;
+      });
+    }
+  },
+  love(ctx, s) {
+    hearts(ctx, 14, .18);
+    let y = 480;
+    if (s.ild) {
+      T(ctx, '„Ich liebe dich“', 80, y, 86, {p: P(0)});
+      const fs = fit(ctx, fmt(s.ild.n) + '×', W - 160, 290);
+      const pul = NOW > 2.3 && NOW < 50 ? 1 + .025 * Math.sin((NOW - 2.3) * 4) : 1;
+      ctx.save(); ctx.translate(80, y + 300); ctx.scale(pul, pul);
+      T(ctx, fmt(s.ild.n * CNT(.5, 1.8)) + '×', 0, 0, fs, {w: 900, p: P(.4, .4), dy: 30});
+      ctx.restore();
+      T(ctx, s.ild.d, 80, y + 400, 48, {w: 500, c: SOFT, p: P(1.4)});
+      y += 640;
+    }
+    const dm = s.ild ? 2.0 : 0;
+    if (s.morning) {
+      T(ctx, 'Guten-Morgen-', 80, y, 76, {p: P(dm)}); T(ctx, 'Nachrichten', 80, y + 90, 76, {p: P(dm + .15)});
+      T(ctx, fmt(s.morning.n * CNT(dm + .5, 1.5)) + '×', 80, y + 270, 170, {w: 900, p: P(dm + .4, .4), dy: 30});
+      T(ctx, s.morning.d, 80, y + 350, 48, {w: 500, c: SOFT, p: P(dm + 1.2)});
+    }
+  },
+  records(ctx, s) {
+    T(ctx, 'Eure Rekorde', 80, 400, 92, {p: P(0)});
+    s.cards.forEach(([l, big, d], k) => {
+      const y = 520 + k * 380, p = P(.5 + k * .4, .7); if (p <= 0) return;
+      ctx.save(); ctx.globalAlpha = cl(p); ctx.translate(0, (1 - p) * 140);
+      rr(ctx, 80, y, W - 160, 340, 40, CARD);
+      T(ctx, l, 120, y + 80, 44, {w: 500, c: SOFT});
+      T(ctx, big, 120, y + 190, fit(ctx, big, W - 240, 84), {w: 900});
+      T(ctx, d, 120, y + 270, 38, {w: 500, c: SOFT, max: W - 240});
+      ctx.restore();
+    });
+  },
+  custom(ctx, s) {
+    const y = T(ctx, s.title, 80, 620, 96, {w: 900, p: P(.1, .8), dy: 80});
+    T(ctx, s.text, 80, y + 170, 66, {w: 600, c: SOFT, p: P(.7, .9)});
+  },
+  outro(ctx, s) {
+    hearts(ctx, 22, .35);
+    const y = T(ctx, s.text, W / 2, 820, 104, {w: 900, a: 'center', max: W - 180, p: B(.3, .9), dy: 80});
+    T(ctx, s.sub, W / 2, y + 200, 58, {w: 600, a: 'center', c: SOFT, p: P(1.2)});
+  },
+  summary(ctx, s) {
+    T(ctx, s.title, 80, 330, fit(ctx, s.title, W - 160, 110), {w: 900, p: P(0)});
+    T(ctx, s.range, 80, 410, 40, {w: 500, c: SOFT, p: P(.2)});
+    const gx = 80, gy = 480, gw = (W - 160 - 30) / 2, gh = 330;
+    s.tiles.forEach(([lab, val, isEmo], k) => {
+      const x = gx + (k % 2) * (gw + 30), y = gy + Math.floor(k / 2) * (gh + 30), p = B(.5 + k * .15, .6);
+      if (p <= 0) return;
+      ctx.save(); ctx.globalAlpha = cl(p * 1.3);
+      ctx.translate(x + gw / 2, y + gh / 2); ctx.scale(.85 + .15 * p, .85 + .15 * p); ctx.translate(-x - gw / 2, -y - gh / 2);
+      rr(ctx, x, y, gw, gh, 40, k === 0 ? '#fff' : CARD);
+      T(ctx, lab, x + 40, y + 70, 36, {w: 600, c: k === 0 ? 'rgba(26,26,46,.7)' : SOFT, max: gw - 80});
+      if (isEmo) emo(ctx, val, x + gw / 2, y + 200, 150, 1);
+      else T(ctx, val, x + 40, y + 240, fit(ctx, val, gw - 80, 96), {w: 900, c: k === 0 ? DARK : '#fff'});
+      ctx.restore();
+    });
+  }
+};
+
+function draw(ctx, D, i, t, o = {}) {
+  NOW = t;
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1;
+  const s = D.slides[i];
+  frame(ctx, i, D.slides.length, o.g == null ? t : o.g, !!o.bars, s.k === 'summary' ? D.label : D.label + ' · ' + D.names);
+  ctx.save(); (FN[s.k] || (() => {}))(ctx, s); ctx.restore();
+}
+const dur = s => ({cloud: 8.5, emoji: 8.5, heat: 8, months: 8, insider: 8, records: 8, summary: 9}[s.k] || 7);
+let SN = null;
+function snap(D, i, t, o = {}) { if (!SN) { SN = document.createElement('canvas'); SN.width = W; SN.height = H; } draw(SN.getContext('2d'), D, i, t, o); }
+function overlay(ctx, p) {
+  if (!SN || p >= 1 || p < 0) return;
+  const e = eo(p);
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1 - e;
+  ctx.translate(W / 2, H / 2); ctx.scale(1 + .06 * e, 1 + .06 * e); ctx.translate(-W / 2, -H / 2);
+  ctx.drawImage(SN, 0, 0); ctx.restore();
+}
+return {W, H, draw, dur, snap, overlay};
+})();
+</script>
+<script>
+{
+const D={"label":"Unser Jahr 2026","names":"Willy & Lotte","slides":[{"k":"intro","lines":["Unser","Jahr","2026"],"sub":"Willy & Lotte","range":"1. Januar 2026 – 12. Dezember 2026"},{"k":"total","n":9881,"l2":"Im Schnitt 29 pro Tag – an 141 von 346 Tagen.","l3":"Zusammen 74.785 Wörter. Das wären etwa 299 Buchseiten.","l4":""},{"k":"who","p":[["Willy",5170,0.5232263940896671],["Lotte",4711,0.47677360591033296]],"rom":"Willy","romd":"Ø 8,9 Wörter pro Nachricht (Lotte: 6,2)"},{"k":"pers","items":[["Nachtmensch 🌙","Willy","469 Nachrichten nach Mitternacht"],["Schreibt morgens zuerst ☀️","Lotte","an 117 von 146 Tagen"],["Blitzantwort ⚡","Willy","die Hälfte der Antworten kommt in unter 2 Min."],["Lacht mehr 😂","Willy","431-mal gelacht"]]},{"k":"heat","heat":[[35,4,0,0,0,18,41,23,68,109,31,49,21,22,37,10,33,69,76,124,65,54,70,40],[148,57,5,0,1,12,19,15,108,63,63,40,143,72,26,39,87,104,104,80,80,141,153,271],[123,48,39,0,2,3,24,27,55,45,36,58,61,50,32,92,50,57,60,50,68,115,128,53],[17,22,3,0,2,12,21,13,71,31,72,56,29,95,18,21,45,38,41,79,85,89,113,52],[140,59,48,21,6,17,12,14,30,25,82,43,14,21,44,58,17,74,169,135,54,55,73,171],[69,9,12,1,2,8,12,22,156,131,101,250,103,50,25,30,23,125,94,111,56,307,245,196],[31,2,5,4,2,4,19,22,30,49,21,41,59,49,89,45,128,107,89,78,127,58,131,40]],"peak":"22–23 Uhr","day":"Und der Chat-Tag schlechthin: Samstag"},{"k":"months","s":[["Jan",638],["Feb",743],["Mär",520],["Apr",1385],["Mai",805],["Jun",768],["Jul",807],["Aug",987],["Sep",1056],["Okt",860],["Nov",886],["Dez",426]],"bi":3,"best":"April 2026","bestN":"1.385 Nachrichten"},{"k":"emoji","top":[["🤭️",733],["😂️",448],["🥹️",369],["😭️",314],["☀️",262],["🫶️",238]],"months":[["Jan","🤭️"],["Feb","🤭️"],["Mär","🤭️"],["Apr","🤭️"],["Mai","🤭️"],["Jun","🤭️"],["Jul","🤭️"],["Aug","🤭️"],["Sep","🤭️"],["Okt","🤭️"],["Nov","🤭️"],["Dez","🤭️"]]},{"k":"cloud","words":[["tag",208],["maus",200],["glaube",160],["gleich",134],["zeit",129],["wenig",123],["hoffe",120],["irgendwie",109],["schön",106],["nochmal",103],["kurz",99],["guuummoooo",99],["gern",95],["liebe",90],["yes",89],["gehts",88],["besser",87],["super",83],["geschlafen",82],["los",79],["erst",79],["eher",79],["toll",78],["machst",78],["klingt",76],["magst",76],["lange",76],["sag",75],["sagen",69],["gumo",68],["vllt",67],["selbst",66],["schauen",65],["uhr",64],["passt",63],["spaß",61],["iwie",61],["checke",59],["uni",58],["denke",58],["anders",58],["cool",57],["schlafen",57],["tollen",57],["finde",57],["früh",56],["schlaf",56],["richtig",56],["mache",55],["sicher",53],["kommt",52],["bett",52],["gemacht",51],["tage",51],["süß",51],["lieb",51],["dachte",51],["leider",50]]},{"k":"insider","ins":[],"pets":[["Maus","Willy: 141× · Lotte: 59×"],["Mausi","Willy: 14× · Lotte: 5×"],["Süße","Willy: 12× · Lotte: 2×"],["Süßer","Willy: 1× · Lotte: 1×"]]},{"k":"love","ild":{"n":96,"d":"Willy: 49 · Lotte: 47"},"morning":{"n":73,"d":"Willy: 14 · Lotte: 59"}},{"k":"records","cards":[["Verrücktester Tag","11. April 2026","558 Nachrichten an einem Tag"],["Längstes Gespräch","405 Nachrichten","am Stück – 11. April, 3 Std. 38 Min. lang"],["Längste Funkstille","19 Tage 20 Std.","12. Oktober bis 1. November"]]},{"k":"outro","text":"Auf viele weitere Nachrichten mit dir. Liebe dich ❤️","sub":"Willy & Lotte"},{"k":"summary","title":"Unser Jahr 2026","range":"1. Januar 2026 – 12. Dezember 2026","tiles":[["Nachrichten","9.881"],["Wörter","74.785"],["Emoji des Jahres","🤭️",true],["Lieblingszeit","22–23 Uhr"],["Spitzenmonat","April"],["Tage gechattet","141"]]}]};
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d');cv.width=RND.W;cv.height=RND.H;
+const bars=document.getElementById('bars'),endEl=document.getElementById('end'),N=D.slides.length;
+D.slides.forEach(()=>{const d=document.createElement('div');d.appendChild(document.createElement('i'));bars.appendChild(d)});
+let i=0,acc=0,t0=performance.now(),playing=false,down=0,started=false,tr=-1e9;
+const cur=now=>(acc+(playing?now-t0:0))/1000;
+function goTo(n){n=Math.max(0,Math.min(N-1,n));if(n===i){acc=0;t0=performance.now();return}const now=performance.now();RND.snap(D,i,cur(now),{g:now/1000});tr=now;show(n)}
+function show(n){i=Math.max(0,Math.min(N-1,n));acc=0;t0=performance.now();[...bars.children].forEach((b,k)=>b.firstChild.style.width=k<i?'100%':'0%')}
+let thumbs=null;
+function snap(k){const c=document.createElement('canvas');c.width=RND.W;c.height=RND.H;RND.draw(c.getContext('2d'),D,k,999,{g:0});return c}
+function finish(){playing=false;endEl.style.display='flex';bars.style.display='none';
+ if(thumbs)return;thumbs=[];const g=document.getElementById('grid');
+ D.slides.forEach((_,k)=>{const url=snap(k).toDataURL('image/jpeg',.92);thumbs.push(url);
+  const f=document.createElement('figure');f.innerHTML='<img alt=""><button>Speichern</button>';f.querySelector('img').src=url;
+  f.querySelector('button').onclick=()=>dl(k);g.appendChild(f)})}
+function dl(k){const a=document.createElement('a');a.href=thumbs[k];a.download='Unser-Jahr-'+String(k+1).padStart(2,'0')+'.jpg';document.body.appendChild(a);a.click();a.remove()}
+document.getElementById('all').onclick=async()=>{for(let k=0;k<N;k++){dl(k);await new Promise(r=>setTimeout(r,500))}};
+document.getElementById('again').onclick=()=>{endEl.style.display='none';bars.style.display='flex';playing=true;show(0)};
+function loop(now){const t=started?cur(now):0;RND.draw(ctx,D,i,t,{g:now/1000});RND.overlay(ctx,(now-tr)/650);
+ if(started){const du=RND.dur(D.slides[i]);bars.children[i].firstChild.style.width=Math.min(100,t/du*100)+'%';
+  if(playing&&t>=du){if(i<N-1)goTo(i+1);else finish()}}
+ requestAnimationFrame(loop)}
+document.getElementById('start').onclick=e=>{e.currentTarget.remove();started=true;playing=true;show(0)};
+const st=document.getElementById('st');
+st.addEventListener('pointerdown',()=>{down=performance.now();if(playing){acc+=down-t0;playing=false}});
+st.addEventListener('pointerup',e=>{if(!started)return;const now=performance.now(),held=now-down>350;t0=now;playing=true;
+ if(!held){const r=st.getBoundingClientRect(),dir=e.clientX-r.left<r.width*.4?-1:1;if(dir>0&&i===N-1){finish();return}goTo(i+dir)}});
+document.addEventListener('keydown',e=>{if(!started)return;if(e.key==='ArrowRight'){if(i===N-1)finish();else goTo(i+1)}if(e.key==='ArrowLeft')goTo(i-1)});
+requestAnimationFrame(loop);
+}
+</script></body></html>
