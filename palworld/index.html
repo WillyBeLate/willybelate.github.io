@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8">
+<meta name="color-scheme" content="dark">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Palworld Sammelordner</title>
+<meta name="description" content="Digitaler Sammelordner für das Palworld Official Card Game: Karten abhaken, Doppelte zählen, eigene Fotos einsetzen und Fehlliste kopieren.">
+<style>
+@font-face{font-family:Rubik;font-weight:400;font-display:swap;src:url(fonts/rubik-400.woff2) format('woff2')}
+@font-face{font-family:Rubik;font-weight:500;font-display:swap;src:url(fonts/rubik-500.woff2) format('woff2')}
+@font-face{font-family:Rubik;font-weight:700;font-display:swap;src:url(fonts/rubik-700.woff2) format('woff2')}
+:root{color-scheme:dark;--bg:#0a3038;--page:#155560;--deep:#06242a;--ink:#f3faf7;--soft:#b5d3d1;--line:#3b7a82;--hot:#ffd23f}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Rubik,system-ui,sans-serif;overflow-x:clip}
+main,header,footer{max-width:1240px;margin:auto;padding:16px}
+h1{font-size:clamp(30px,5vw,44px);line-height:1.05;margin:0}h2{font-size:22px;margin:0}
+button,input,select{font:inherit;color:inherit;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--deep);padding:0 14px}
+button{cursor:pointer}button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+[aria-pressed=true]{background:var(--hot);color:#1b2a10;border-color:var(--hot);font-weight:700}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+header{display:grid;gap:12px;padding-bottom:4px}
+#sum{font-size:18px}#msg{color:var(--hot);margin:0}#msg:empty{display:none}
+#q{flex:1 1 240px;font-size:16px}
+#secs{display:flex;gap:8px;overflow-x:auto;padding:4px 0 8px}
+#secs button{flex:none;text-align:left;padding:8px 14px;line-height:1.25}
+#secs small{display:block;font-size:13px;font-weight:400}
+</style>
+<header>
+<h1>Palworld Sammelordner</h1>
+<div id="sum">Sammlung wird geladen …</div>
+<p id="msg" role="status"></p>
+<div class="row"><input id="q" type="search" placeholder="Nummer oder Name, z. B. EBP01-025" aria-label="Karte suchen" autocomplete="off">
+<select id="mode" aria-label="Umfang"><option value="all">Mit Parallelkarten</option><option value="base">Nur Basiskarten</option></select>
+<select id="per" aria-label="Fächer pro Seite"><option value="9">9 Fächer je Seite</option><option value="12">12 Fächer je Seite</option><option value="4">4 Fächer je Seite</option></select></div>
+<nav id="secs" aria-label="Abschnitte"></nav>
+</header>
+<style>
+#bar{justify-content:space-between;margin-bottom:10px}#info{color:var(--soft);margin:2px 0 0}
+#scene{overflow-x:clip;padding:26px 0 40px;margin:0 -16px;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+#book{position:relative;margin:auto;perspective:2400px;perspective-origin:50% 35%;transition:transform .75s cubic-bezier(.4,0,.2,1)}
+.half,.leaf{position:absolute;top:0;height:100%}
+.leaf{transform-style:preserve-3d;transform-origin:0 50%;z-index:5;will-change:transform}
+.face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.face.bk{transform:rotateY(180deg)}
+.pg{position:absolute;inset:0;background:linear-gradient(90deg,#0d414a,var(--page) 9%,#186170 60%,var(--page));border-radius:3px 12px 12px 3px;padding:10px;overflow:hidden}
+.pg.l{background:linear-gradient(270deg,#0d414a,var(--page) 9%,#186170 60%,var(--page));border-radius:12px 3px 3px 12px}
+.pg h3{margin:0;height:28px;font-size:14px;font-weight:500;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pg:not(.l) h3{text-align:right}
+.half.L .pg{box-shadow:calc(var(--a)*-1) 3px 0 -1px #d9e6e2,calc(var(--a)*-1 - 7px) 5px 0 1px #e0a800,0 26px 40px #000a}
+.half.R .pg{box-shadow:var(--a) 3px 0 -1px #d9e6e2,calc(var(--a) + 7px) 5px 0 1px #e0a800,0 26px 40px #000a}
+.half .pg.cov{box-shadow:5px 5px 0 #b98700,0 26px 40px #000a}
+.shade{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;border-radius:12px}
+#rings{position:absolute;left:50%;top:0;height:100%;width:26px;margin-left:-13px;z-index:8;pointer-events:none;display:flex;flex-direction:column;justify-content:space-around;padding:8% 0}
+#rings i{height:13px;border-radius:8px;background:linear-gradient(#fff,#a9b6b8 45%,#56686b);box-shadow:0 3px 4px #0007}
+.grid{display:grid;gap:8px}
+.slot{position:relative;border-radius:8px;background:#0003;box-shadow:inset 0 2px 6px #0006,0 1px 0 #ffffff26}
+.slot::after{content:"";position:absolute;inset:0;border-radius:8px;pointer-events:none;background:linear-gradient(115deg,#fff3 0,#fff0 28%,#fff0 62%,#ffffff1c 72%,#fff0 84%)}
+.c{position:absolute;inset:3px;border-radius:8px;display:flex;flex-direction:column;padding:6px;text-align:left;overflow:hidden;font-size:13px;line-height:1.2}
+.c.no{border:1px dashed #5d9aa1;background:none;color:var(--soft);justify-content:flex-start;align-items:flex-start;min-height:0;width:calc(100% - 6px)}
+.c b{font-size:13px;white-space:nowrap}.c i{font-style:normal}.c .n{overflow:hidden;flex:none}
+.c.in{box-shadow:0 5px 10px #0008,inset 0 0 0 3px #ffffff38;color:#fff;transition:transform .25s}
+.c.new{animation:slip .5s cubic-bezier(.2,.8,.3,1)}
+@keyframes slip{from{transform:translateX(70%) rotate(7deg);opacity:0}}
+@media(hover:hover){.slot:hover .in{transform:translateY(-5px) scale(1.03)}.c.no:hover{border-color:var(--hot);color:var(--ink)}}
+.art{flex:1 1 0;min-height:0;margin:4px 0;border-radius:5px;background:radial-gradient(circle at var(--x) 34%,#fff8 0 13%,#fff0 14%),radial-gradient(ellipse at var(--y) 125%,#0007 0 58%,#0000 59%),radial-gradient(ellipse at var(--z) 120%,#0004 0 66%,#0000 67%),linear-gradient(#ffffff59,#fff1)}
+.foil .art{background-image:linear-gradient(115deg,#ff8ad499,#ffe98a99 25%,#8affc799 50%,#8ac8ff99 75%,#d79aff99),radial-gradient(circle at var(--x) 34%,#fffc 0 13%,#fff0 14%),radial-gradient(ellipse at var(--y) 125%,#0007 0 58%,#0000 59%);background-size:220% 100%,auto,auto;transition:background-position .6s}
+.slot:hover .foil .art{background-position:100% 0,0 0,0 0}
+:is(.c,.dot).R{background:#b8342c}:is(.c,.dot).B{background:#1c65b3}:is(.c,.dot).G{background:#2a7433}:is(.c,.dot).P{background:#7040a3}:is(.c,.dot).N{background:#5b6664}
+.c .q{margin:auto -6px -6px;flex:none;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;background:#0007;text-align:center}
+.q button{border:0;border-radius:0;background:none;padding:0;font-size:20px}.c .q button{min-height:40px}
+.cov{background:linear-gradient(100deg,#c99300,#ffd23f 7%,#ffc81f 10%,#ffdc62 55%,#f7bd12)!important;color:#183238;display:grid;place-content:center;justify-items:center;text-align:center;gap:14px;cursor:pointer;border:0;width:100%;height:100%;font-weight:400}
+.cov::before{content:"";position:absolute;inset:16px 16px 16px 30px;border:2px solid #18323866;border-radius:10px}
+.cov strong{font-size:clamp(28px,4vw,42px);line-height:1.05;font-weight:700}.cov svg{width:min(62%,250px);height:auto}
+.cov.back strong{font-size:22px}
+.toc{overflow-y:auto}.toc ol{list-style:none;margin:0;padding:0;display:grid;gap:4px}.toc h2{margin:2px 0 8px}
+.toc button{width:100%;display:grid;grid-template-columns:1fr auto;gap:2px 10px;text-align:left;padding:6px 10px;background:#0003;font-size:15px}
+.toc u{grid-column:1/-1;height:6px;border-radius:3px;background:#0006;overflow:hidden}.toc u::before{content:"";display:block;height:100%;width:var(--w);background:var(--hot)}
+.c .top{all:unset;box-sizing:border-box;cursor:pointer;flex:1 1 0;min-height:0;display:flex;flex-direction:column;overflow:hidden}.c .top:focus-visible{outline:3px solid var(--hot);outline-offset:-2px;border-radius:5px}
+.art{position:relative;min-height:24px}.art svg{position:absolute;right:4px;bottom:3px;width:22px}
+.c.pic{padding:0;border:0;min-height:0;width:calc(100% - 6px);height:calc(100% - 6px);background:#000;cursor:pointer}.pic img{width:100%;height:100%;object-fit:cover;display:block;-webkit-user-drag:none}
+.cnt{position:absolute;right:5px;bottom:5px;background:var(--hot);color:#183238;font-weight:700;font-size:14px;border-radius:8px;padding:2px 7px}
+#turn{justify-content:center;margin:0 0 28px}#pos{min-width:150px;text-align:center}
+#hits{list-style:none;margin:0;padding:0}
+#hits li{display:flex;gap:12px;align-items:center;border-bottom:1px solid var(--line);padding:8px 0}
+#hits li>div:nth-child(2){flex:1}#hits .go{flex:none}#hits small{color:var(--soft);font-size:14px;display:block}
+.dot{width:14px;height:20px;border-radius:3px;flex:none}
+#hits .q{display:flex;align-items:center;gap:6px}#hits .q button{width:44px;background:var(--deep);border-radius:10px;border:1px solid var(--line)}
+#miss{width:100%;height:220px;border-radius:10px;border:1px solid var(--line);background:var(--deep);color:inherit;font:14px/1.5 Rubik,sans-serif;padding:12px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:32px;border-top:1px solid var(--line);padding-top:24px}
+.two li{margin:6px 0}.two ul{padding-left:20px}footer{color:var(--soft);font-size:14px}a{color:var(--hot)}
+@media(max-width:760px){.top .n{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}#mode,#per{flex:1 1 140px;padding:0 8px}.grid{gap:5px}#hits li{flex-wrap:wrap}#hits li>div:nth-child(2){flex:1 1 70%}}
+</style>
+<main>
+<div id="bind">
+<div id="bar" class="row"><div><h2 id="name"></h2><p id="info"></p></div><button id="deck">Alle Basiskarten abhaken</button></div>
+<div id="scene"><div id="book"></div></div>
+<p class="tip" style="margin-bottom:14px">Farbig: hast du. Gestrichelt: fehlt dir noch. Die Zahl zeigt, wie oft du die Karte hast.</p>
+<div id="turn" class="row"><button id="prev">Zurück</button><span id="pos"></span><button id="next">Weiter</button></div>
+</div>
+<ul id="hits" hidden></ul>
+<div class="two">
+<div><div class="row" style="justify-content:space-between;margin-bottom:10px"><h2>Was noch fehlt</h2><button id="copy">Liste kopieren</button></div>
+<textarea id="miss" readonly aria-label="Fehlliste"></textarea></div>
+<div><h2>So sortierst du den echten Ordner</h2><ul>
+<li>Ein Abschnitt je Produkt, in der Reihenfolge des Erscheinens. Jeder Abschnitt beginnt auf einer neuen Seite, damit neue Sets nichts verschieben.</li>
+<li>Im Abschnitt zuerst die Basiskarten nach Nummer, danach auf neuer Seite die Parallelkarten nach Nummer.</li>
+<li>Promos kommen ganz nach hinten, weil laufend neue dazukommen.</li>
+<li>Die Nummer steht unten links auf der Karte, das Kürzel davor ist die Seltenheit.</li>
+<li>Fehlende Karten: Fach leer lassen. Doppelte gehören in eine Box, nicht in den Ordner.</li></ul></div>
+<div><h2>Sammlung sichern</h2><p>Deine Karten und Fotos liegen nur in diesem Browser. Lade ab und zu eine Sicherung herunter. Mit der Datei überträgst du die Sammlung auch auf ein anderes Gerät.</p>
+<div class="row"><button id="sexp">Sicherung herunterladen</button><label class="file alt" style="flex:0 1 auto">Sicherung einspielen<input id="simp" type="file" accept=".json,application/json"></label></div><p id="smsg" role="status" style="color:var(--hot)"></p></div>
+<div><h2>Zum Ausdrucken</h2><ul><li><a href="druck/platzhalter-dawn-of-palpagos.pdf">Platzhalter Dawn of Palpagos</a></li><li><a href="druck/platzhalter-starter-gruen-lila.pdf">Platzhalter Starter Grün/Lila</a></li><li><a href="druck/checkliste.pdf">Checkliste</a></li><li><a href="druck/cover-und-ordnerruecken.pdf">Cover und Ordnerrücken</a></li></ul><p>Beim Drucken „Tatsächliche Größe“ oder 100 % einstellen.</p></div>
+</div></main>
+<style>
+#dlg{border:0;border-radius:16px;background:var(--bg);color:var(--ink);padding:16px;width:min(440px,calc(100vw - 20px));max-height:calc(100dvh - 20px);overflow:auto;box-shadow:0 30px 80px #000c}
+#dlg::backdrop{background:#021316d9}#dlg[open]{display:grid;gap:12px}#dlg [hidden]{display:none!important}
+#dhead{display:flex;justify-content:space-between;gap:12px;align-items:start}#dhead small{display:block;color:var(--soft);font-size:14px}#dname{font-size:19px}
+#big{perspective:900px;display:grid;place-items:center}#card{width:min(74%,290px);aspect-ratio:63/88;border-radius:14px;overflow:hidden;display:grid;place-content:center;justify-items:center;text-align:center;padding:16px;box-shadow:0 18px 34px #000a;transition:transform .15s}
+#card:has(img){padding:0;place-content:stretch;justify-items:stretch}#card img{width:100%;height:100%;object-fit:cover;display:block}#card svg{width:54px;margin-bottom:10px}
+#card.R{background:#b8342c}#card.B{background:#1c65b3}#card.G{background:#2a7433}#card.P{background:#7040a3}#card.N{background:#5b6664}
+#crop canvas{display:block;margin:auto;width:min(78%,300px);aspect-ratio:63/88;border-radius:12px;outline:3px solid var(--hot);touch-action:none;cursor:grab;background:#000}
+#crop label{display:grid;grid-template-columns:72px 1fr;align-items:center;font-size:15px}#crop input{padding:0;width:100%;accent-color:var(--hot);border:0;background:none}
+#dlg .row>button,#dlg .row>label{flex:1 1 130px}.file{display:grid;place-items:center;min-height:44px;border-radius:10px;background:var(--hot);color:#183238;font-weight:700;padding:0 14px;cursor:pointer;position:relative}
+.file input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;min-height:0}.file:focus-within{outline:3px solid #fff;outline-offset:2px}.file.alt{background:var(--deep);color:var(--ink);border:1px solid var(--line);font-weight:400}
+.main{background:var(--hot);color:#183238;font-weight:700}#dq .q{display:grid;grid-template-columns:44px 44px 44px;justify-content:center;align-items:center;text-align:center}#dq .q button{border:1px solid var(--line);border-radius:10px;background:var(--deep)}
+#dmsg{margin:0;color:var(--hot);font-size:15px}#dmsg:empty{display:none}.tip{margin:0;color:var(--soft);font-size:14px;text-align:center}
+</style>
+<dialog id="dlg" aria-labelledby="dname">
+<div id="dhead"><div><strong id="dname"></strong><small id="dnum"></small></div><button id="dx">Schließen</button></div>
+<p id="dmsg" role="status"></p>
+<div id="view" style="display:grid;gap:12px"><div id="big"><div id="card"></div></div><a id="orig" target="_blank" rel="noopener" style="display:grid;place-items:center;min-height:44px">Originalkarte ansehen (Palpedia)</a><div id="dq"></div>
+<div class="row" id="pick"><label class="file">Foto machen<input id="fcam" type="file" accept="image/*" capture="environment"></label><label class="file alt">Aus der Galerie<input id="fgal" type="file" accept="image/*"></label></div>
+<div class="row"><button id="dnext">Nächste ohne Foto</button><button id="ddel">Foto löschen</button></div></div>
+<div id="crop" hidden style="display:grid;gap:10px"><canvas id="cv" width="630" height="880"></canvas>
+<p class="tip">Schieb die Karte in den Rahmen. Mit zwei Fingern zoomst du.</p>
+<label>Größe<input id="cz" type="range" min="0.5" max="5" step="0.01" value="1"></label><label>Drehung<input id="ca" type="range" min="-20" max="20" step="0.2" value="0"></label>
+<div class="row"><button id="crot">90° drehen</button><button id="cno">Abbrechen</button></div><button id="cok" class="main">Foto speichern</button></div>
+</dialog>
+<footer>Kartenliste: <a href="https://palpedia.com/ocg/sets">Palpedia</a>, Stand 1. Januar 2027. Bei den grünen und farblosen Karten in ETD03 fehlte dort die Farbe, sie ist ergänzt. Karten ohne eigenes Foto zeigen ein Platzhalterbild, kein Originalmotiv. Inoffizielle Sammelhilfe ohne Verbindung zu Bushiroad oder Pocketpair.</footer>
+<script src="speicher.js"></script>
+<script>
+{
+// Zeile: Name~Farbe~Basisrarität~Parallelen; Nummer = Zeilenposition
+const D=[
+['ETD01','Starter Rot/Blau','30.07.2026',`Grizzbolt – Rumbling Tank~R~TDR~TSR,TSP
+Jolthog – Shocking Yet Innocent~R
+Kelpsea Ignis – Balmy Magma~R
+Foxparks – A Toasty Hug~R
+Arsox – Burning Spoils~R~~TSR
+Mossanda Lux – Vanguard Captain~R
+Blazamut – Molten Sovereign~R~~TSR
+Stone Pit~R~~TSR
+Weapon Workbench~R
+Single-Shot Rifle~R
+Ignis Breath~R~~TSR
+Elphidran Aqua – Gentle Ripples~B~TDR~TSR,TSP
+Jolthog Cryst – Stoic Yet Innocent~B
+Pengullet – Frequent Flyer~B~~TSR
+Hangyu Cryst – Frigid Wanderer~B
+Reindrix – Icy Gaze~B
+Suzaku Aqua – Way of the Current~B~~TSR
+Mammorest Cryst – Roar of the Tundra~B~~TSR
+Antique Wooden Chair~B
+Primitive Workbench~B
+Single-Shot Sphere Launcher~B
+Crystal Breath~B~~TSR
+Lamball – My First Pal~N~~TSR
+Ribbuny – Little Princess~N~~TSR`,'TD',['001']],
+['ETD02','Starter Grün/Lila','30.07.2026',`Mossanda – Guard Captain~G~TDR~TSR,TSP
+Gumoss – Dreamy Seedling~G
+Flopie – Snack Lover~G~~TSR
+Dinossom – Radiant Fragrance~G
+Eikthyrdeer Terra – Guardian of Nature~G
+Broncherry – Brimming Adoration~G~~TSR
+Mammorest – Roar of the Wilds~G~~TSR
+Berry Plantation~G~~TSR
+Campfire~G
+Refined Metal Spear~G
+Stone Blast~G
+Astegon – Aegis Wyvern of Death~P~TDR~TSR,TSP
+Hoocrates – Embodiment of Wisdom~P
+Leezpunk – Treasure Bandit~P~~TSR
+Cawgnito – Looming Shadow~P
+Incineram – Lurking Stalker~P~~TSR
+Blazehowl Noct – Darkflame Defender~P
+Felbat – Lifestealer~P~~TSR
+Hanging Trap~P
+Cawgnito Hat~P
+Strike from the Darkness~P~~TSR
+Medical Supplies~P
+Cattiva – My First Pal~N~~TSR
+Chikipi – My First Pal~N~~TSR`,'TD',[]],
+['EBP01','Dawn of Palpagos','30.07.2026',`Jormuntide Ignis – Savage Lava Dragon~R~RR~OSR,SSP
+Suzaku – Hellfire Wings~R~RR~OSR,SP
+Gobfin Ignis – Blazing Hothead~R~R~SR
+Bushi – Ephemeral Blade~R~R~SR
+Reptyro – Ore Gorger~R~R~SR
+Foxparks – Light of Courage~R~U~SR
+Kitsun – Wyrmbane Fangs~R~U~SR
+Sparkit – Hazardous Contact~R~U
+Univolt – Valiant Thunderclap~R~U
+Ragnahawk – Emberwing Striker~R~U
+Rooby – Brave Sparks~R~C
+Flambelle – Scorching Tears~R~C
+Pyrin – Cinder Steed~R~C
+Blazehowl – Hellflame Defender~R~C
+Mounted Machine Gun~R~R~SP
+Primitive Furnace~R~U
+Flame Cauldron~R~U
+Alarm Bell~R~C
+Foxparks' Harness~R~R~SR
+Pump-Action Shotgun~R~R~SR
+Makeshift Handgun~R~C
+Stone Pickaxe~R~C
+Axel's Strategy~R~RR~OSR,SP
+Treasure Chest Found!~R~C
+Chillet – Dragon Whisperer~B~RR~OSR,SSP
+Relaxaurus – Hungry Gunner~B~RR~OSR,SP
+Jormuntide – Surging Sea Serpent~B~R~OSR,SP
+Pengullet – Yearning for the Sky~B~R~SR
+Azurobe – Water Dragon Waltz~B~R~SR
+Reptyro Cryst – Glacial Devourer~B~R~SR
+Penking – Mighty Warrior of the Deep~B~U~SR
+Fuack – Manic Wave Ripper~B~U
+Wumpo – Frostpeak Sentinel~B~U
+Teafant – Fountain of Cheer~B~C
+Mau Cryst – Harbinger of Riches~B~C
+Celaray – Loop De Loop~B~C
+Surfent – Swift Swimmer~B~C
+Cryolinx – Arctic Ordeal~B~C
+Antique Curtain~B~R~SR
+Antique Dresser~B~U
+Hot Spring~B~U
+Antique Mirror~B~C
+Sphere Workbench~B~C
+Pengullet Rocket Launcher~B~R~SR
+Grappling Gun~B~U
+Victor's Strategy~B~RR~OSR,SP
+Pal Sphere~B~U~SR
+Aurora Guide~B~C
+Lyleen – Blessing of the Goddess~G~RR~OSR,SSP
+Digtoise – Seismic Drillback~G~RR~OSR,SP
+Petallia – Sweet Blessings~G~R~OSR,SP
+Rushoar – Reckless Destruction~G~R~SR
+Elizabee – Queen of the Flower Garden~G~R~SR
+Warsect – Iron Fortress~G~R~SR
+Vaelet – Bewitching Blossom~G~U~SR
+Lifmunk – Promising Newbie~G~C~SR
+Dumud – Mellow Bounty~G~U
+Gumoss – Curious Sprout~G~U
+Digtoise – Keen Needleback~G~U
+Tanzee – Cheerful Worker~G~C
+Beegarde – Knight of the Flower Garden~G~C
+Wumpo Botan – Tropical Sentinel~G~C
+Breeding Farm~G~R~SR
+Cola Vending Machine~G~R~SR
+Feed Box~G~U
+Ranch~G~U
+No Pals Beyond Sign~G~C
+Digtoise's Headband~G~U
+Farming Hat~G~C
+Lily's Strategy~G~RR~OSR,SP
+Found an Egg!~G~C
+Blessing of the Flower Spirit~G~C
+Helzephyr – Wings of the Moonless Night~P~RR~OSR,SSP
+Shadowbeak – Seed of Despair~P~RR~OSR,SP
+Katress – Abyssal Sorcerer~P~R~OSR,SP
+Tombat – Out of Nowhere!?~P~R~SR
+Pyrin Noct – Steed of Azure Flames~P~R~SR
+Lyleen Noct – Providence of the Goddess~P~R~SR
+Depresso – Late Night Hustler~P~U~SR
+Daedream – First Slumber~P~C~SR
+Lovander – Heartstealer~P~C~SR
+Daedream – Deep Slumber~P~U
+Vanwyrm – Marauder of the Skies~P~U
+Menasting – Darkness-Dwelling Scorpion~P~U
+Maraith – Twilight Messenger~P~U
+Nox – The Silent One~P~C
+Loupmoon – Glinting Moonlight~P~C
+Lamp~P~R~SR
+Shoddy Bed~P~U
+Medieval Medicine Workbench~P~U
+Wooden Wall~P~C
+Viewing Cage~P~C
+Meat Cleaver~P~R~SR
+Daedream's Necklace~P~C
+Zoe's Strategy~P~RR~OSR,SP
+Dark Cannon~P~C
+Black Marketeer~P~C
+Elphidran – Gentle Radiance~N~U
+Direhowl – Proud Fang~N~C
+The Adventure Begins~N~U~SR`,'SSS',['002']],
+['ESS01','Sleeve & Card Set 1','16.10.2026',`Grizzbolt – Cascading Voltage~R~R~OSR
+Chillet – Final Frostneedle~B~R~OSR
+Depresso – Midnight Overdrive~P~R~OSR
+Cattiva – Brimming Bravado~N~R~OSR
+Quivern – Breath of the Wyvern~N~R~OSR`,'',[]],
+['EBP02','Legends Awaken','30.10.2026',`Orserk – Thunderclap Roar~R~RR~OSR,SSP
+Katress Ignis – Scathing Counter~R~RR~OSR,SP
+Faleris – Marcus' Soaring Wings~R~RR~OSR,SP
+Chillet Ignis – Ember-Clad Dragon~R~R~SR,SP
+Rayhound – Soaring Flash~R~R~SR
+Mossanda Lux – Apex Grenadier~R~R~SR
+Flambelle – Feverish Tears~R~U~SR
+Dazzi – Thunder Maiden~R~U~SR
+Arsox – Blazing Fury~R~U
+Relaxaurus Lux – Party Time~R~U
+Leezpunk Ignis – Hot-Blooded Finish~R~C
+Jolthog – 10-Million-Volt Barrier~R~C
+Foxparks – Breathing Practice~R~C
+Beakon – Thunderbolt Glory~R~C
+Improved Furnace~R~U
+Coal Quarry~R~U
+Mine~R~C
+Rocket Launcher~R~R~SR
+Flamethrower~R~U
+Musket~R~C
+Mossanda Lux's Grenade Launcher~R~C
+Axel's Gambit~R~R~OSR,SP
+Marcus' Turf~R~R~SR
+Flame Funnel~R~C
+Frostallion – Everlasting Rime~B~RR~OSR,SSP
+Foxcicle – Aurora Hymn~B~R~OSR,SP
+Sweepa – Record Breaker~B~R~OSR,SP
+Sibelyx – Silken Spinner~B~R~SR
+Jolthog Cryst – Midwinter Awakening~B~U
+Gobfin – Sunken Memories~B~U
+Broncherry Aqua – The Shape of Love~B~U
+Kingpaca Cryst – Prideful Solitude~B~U
+Pengullet – Locked and Loaded~B~C~SR
+Swee – Hibernating Together~B~C~SR
+Kelpsea – Spirited Splash~B~C
+Celaray – Carefree Wanderer~B~C
+Kingpaca Cryst – Frosty Solitude~B~C
+Suzaku Aqua – Tide Summoner~B~C
+Antique Cabinet~B~R~SR
+Water Fountain~B~U
+High Quality Hot Spring~B~U
+Antique Partition~B~C
+Stun Baton~B~R~SR
+Frostallion Saddle~B~U
+Sweepa Saddle~B~U
+Victor's Gambit~B~RR~OSR,SP
+Love Overload~B~R~SR
+Iceberg~B~C
+Anubis – Noble Reaper~G~RR~OSR,SSP
+Mammorest – Gaia Crusher~G~RR~OSR,SP
+Bristla – Regal Gaze~G~R~OSR,SP
+Fuddler – Claw-Honing Mole~G~R~SR
+Dumud – Bountiful Earth~G~R~SR
+Quivern Botan – Meadow's Grace~G~R~SR
+Beegarde – Faithful Honor~G~U~SR
+Lifmunk – Hidden Power~G~U~SR
+Eikthyrdeer Terra – Will of Nature~G~U
+Digtoise – Pulverizing Whirl~G~U
+Cinnamoth – Wings of Allure~G~C
+Hangyu – Heaven's Grip~G~C
+Surfent Terra – Conqueror of the Sands~G~C
+Dazemu – Stride of Oblivion~G~C
+Beware of Mammorest Sign~G~R~SR
+Mill~G~U
+Electric Kitchen~G~U
+Pioneer Ranch~G~C
+Wooden Chest~G~C
+Lifmunk's Submachine Gun~G~R~SR
+Refined Metal Axe~G~C
+Old Bow~G~C
+Lily's Gambit~G~RR~OSR,SP
+Seed Machine Gun~G~U
+Frostallion Noct – Eternal Darkness~P~RR~OSR,SSP
+Selyne – Saya's Moonlit Beacon~P~RR~OSR,SP
+Tombat – Resonance of Shadows~P~R~SR,SP
+Prixter – Nightfall Stinger~P~R~SR
+Shroomer Noct – Spores of the Void~P~R~SR
+Kitsun Noct – Umbral Prowler~P~R~SR
+Nox – One-Way Ticket~P~U~SR
+Mau – Greed Beckons~P~U
+Sootseer – Grave Robber~P~U
+Daedream – Blissful Dreams~P~C~SR
+Wixen Noct – Honeyed Temptation~P~C~SR
+Killamari – Abyssal Terror~P~C
+Bushi Noct – Blade of Regret~P~C
+Incineram Noct – Predator of Doom~P~C
+Electric Medicine Workbench~P~R~SR
+Chandelier~P~U
+Bear Trap (Small)~P~C
+Fine Bed~P~C
+Dark Grenade~P~U
+Frostallion Noct Saddle~P~U
+Poison Arrow Crossbow~P~U
+Zoe's Gambit~P~RR~OSR,SP
+Saya's Crescent Moon~P~R~SR
+Poison Fog~P~C
+Jetragon – Legendary Guardian Dragon~N~RR~OSR,SSP
+Melpaca – A Fluffy Gift~N~U
+Eikthyrdeer – Warden of the Woods~N~C
+Awakening of Legends~N~C~SR`,'SSS',['011']],
+['ETD03','Starter Rot/Grün','18.12.2026',`Kitsun – Determination Ablaze~R~~TSR,TSP
+Rooby – Brave Sparks~R
+Sparkit – Zapping Static~R~~TSR
+Kitsun – Delicate Flicker~R
+Kitsun – First to Strike~R~~TSR
+Dinossom Lux – Like a Thunderbolt~R
+Suzaku – Inferno Manifest~R~~TSR
+Weapon Assembly Line~R
+Handgun~R~~TSR
+Flare Storm~R~~TSR
+Petallia – Boundless Grace~G~~TSR,TSP
+Tanzee – Max Efficiency~G
+Rushoar – Charge First, Ask Later~G~~TSR
+Gorirat Terra – All-Out Punch~G~~TSR
+Petallia – Dew-Kissed Splendor~G
+Petallia – Newborn Life~G~~TSR
+Vaelet – Spirit of Purification~G~~TSR
+Egg Incubator~G
+Bat~G
+Seed Mine~G~~TSR
+Direhowl – Pack Hunting~N~~TSR
+Galeclaw – Grasping Talons~N~~TSR`,'TD',['025','026','027','028','029','030','031','032','033','034']],
+['ETD04','Starter Blau/Lila','18.12.2026',`Pengullet – Invincible Payload?~B~~TSR,TSP
+Mau Cryst – The More the Merrier~B
+Fuack – Brace for Impact~B~~TSR
+Pengullet – Hope Handed Down~B~~TSR
+Pengullet – Sharp Ice Strike~B~~TSR
+Vanwyrm Cryst – Tailwind of Triumph~B
+Jormuntide – Sweeping Deluge~B~~TSR
+Cooler Box~B
+Defense Pendant~B
+Freeze Wall~B~~TSR
+Lyleen Noct – Emblem of Moonlight~P~~TSR,TSP
+Nox – Secretly Affectionate~P~~TSR
+Depresso – Heavily Caffeinated~P~~TSR
+Mau – Tail of Prosperity~P~~TSR
+Lyleen Noct – Insolence Unforgiven~P
+Lyleen Noct – Effortless Elegance~P~~TSR
+Katress – The Shadow's Salve~P~~TSR
+Large Ceiling Lamp~P
+Handheld Torch~P
+The Art of Butchery~P
+Chikipi – Tasty Offering~N~~TSR
+Woolipop – Unbearably Sweet~N~~TSR`,'TD',['035','036','037','038','039','040','041','042','043','044']],
+['EPR','Promos 2026','laufend',`Lamball – My First Pal~N
+Flambelle – Scorching Tears~R~~S
+Blazehowl – Hellflame Defender~R~~S
+Fuack – Manic Wave Ripper~B~~S
+Cryolinx – Arctic Ordeal~B~~S
+Gumoss – Curious Sprout~G~~S
+Digtoise – Keen Needleback~G~~S
+Daedream – Deep Slumber~P~~S
+Loupmoon – Glinting Moonlight~P~~S
+Jormuntide Ignis – Savage Lava Dragon~R
+Lovander – Heartstealer~P
+Foxparks – Light of Courage~R
+Treasure Chest Found!~R
+Pengullet – Yearning for the Sky~B
+Found an Egg!~G
+Depresso – Late Night Hustler~P
+Leezpunk – Treasure Bandit~P
+Lamball – My First Pal~N
+Chikipi – My First Pal~N
+Cattiva – My First Pal~N
+Relaxaurus Lux – Party Time~R~~S
+Foxparks – Breathing Practice~R~~S
+Jolthog Cryst – Midwinter Awakening~B~~S
+Frostallion Saddle~B
+Dazemu – Stride of Oblivion~G~~S
+Seed Machine Gun~G~~S
+Mau – Greed Beckons~P~~S
+Frostallion Noct Saddle~P
+Eikthyrdeer – Warden of the Woods~N~~S`,'PR',['000','003','004','005','006','007','008','009','010','014','015','016','017','018']]];
+const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),norm=s=>s.toLowerCase().replace(/[^a-z0-9]/g,'');
+const S=D.map(([id,name,date,txt,rar,souls])=>{const base=[],par=[];
+ txt.split('\n').forEach((l,i)=>{const[n,c,r,p]=l.split('~'),no=id+'-'+String(i+1).padStart(3,'0');
+  base.push({k:no,n,c,r:r||rar,s:id});(p?p.split(','):[]).forEach(x=>par.push({k:no+x,n,c,r:x,s:id}))});
+ souls.forEach(x=>base.push({k:'ESOUL-'+x,n:'Soul',c:'N',r:rar,s:id}));return{id,name,date,base,par}});
+const own={};S.forEach(s=>own[s.id]={});
+let st={sec:0,pg:0,mode:'all',per:9,q:'',at:''},db=null,ready=false;
+try{Object.assign(st,JSON.parse(localStorage.getItem('pw-view')||'{}'),{q:''})}catch(e){}
+const keep=()=>{try{localStorage.setItem('pw-view',JSON.stringify(st))}catch(e){}};
+const cnt=c=>own[c.s][c.k]||0,cards=s=>st.mode=='all'?[...s.base,...s.par]:s.base,par=new Set(S.flatMap(s=>s.par.map(c=>c.k)));
+const pagesOf=s=>{const o=[],cut=(a,t)=>{for(let i=0;i<a.length;i+=st.per)o.push({t,a:a.slice(i,i+st.per)})};cut(s.base,'Basis');if(st.mode=='all')cut(s.par,'Parallel');return o};
+const qty=c=>`<div class="q"><button data-k="${c.k}" data-s="${c.s}" data-d="-1" aria-label="${esc(c.k)} eins weniger" ${!ready||!cnt(c)?'disabled':''}>−</button><span>${cnt(c)}</span><button data-k="${c.k}" data-s="${c.s}" data-d="1" aria-label="${esc(c.k)} eins mehr" ${ready?'':'disabled'}>+</button></div>`;
+let just='';
+const short=c=>par.has(c.k)?c.k.slice(0,-c.r.length):c.k;
+const photo={},bad=new Set(),pid=c=>c.s+'_'+c.k,pic=c=>{const i=photo[pid(c)];return i&&!bad.has(i)?fotoUrl(i):''};
+const cam='<svg viewBox="0 0 24 20" aria-hidden="true"><path d="M8 1h8l2 3h4a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H2a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h4z" fill="#0009"/><circle cx="12" cy="11" r="4.4" fill="none" stroke="#fff" stroke-width="2"/></svg>';
+// In ETD03/ETD04 liegen nur 2 von 10 Soul-Motiven bei: nicht automatisch abhaken
+const sure=s=>/^ETD0[34]$/.test(s.id)?s.base.filter(c=>!c.k.startsWith('ESOUL')):s.base;
+const hash=k=>[...k].reduce((a,c)=>(a*31+c.charCodeAt(0))>>>0,7);
+const pocket=c=>{const h=hash(c.k);return`<div class="slot">`+(cnt(c)&&pic(c)?`<button class="c in pic${just==c.k?' new':''}" data-ph="${c.k}" data-s="${c.s}"><img src="${pic(c)}" alt="${esc(c.k+' '+c.n)}" draggable="false">${cnt(c)>1?`<span class="cnt">${cnt(c)}×</span>`:''}</button>`:cnt(c)?`<div class="c in ${c.c}${par.has(c.k)?' foil':''}${just==c.k?' new':''}" style="--x:${20+h%60}%;--y:${h%90}%;--z:${(h>>7)%100}%"><button class="top" data-ph="${c.k}" data-s="${c.s}" aria-label="${esc(c.k+' '+c.n)}, Foto hinzufügen"><span class="no2"><b>${short(c)}</b> <i>${c.r}</i></span><span class="n">${esc(c.n)}</span><span class="art">${cam}</span></button>${qty(c)}</div>`:`<button class="c no" data-k="${c.k}" data-s="${c.s}" data-d="1" ${ready?'':'disabled'}><span class="no2"><b>${short(c)}</b> <i>${c.r}</i></span><span class="n">${esc(c.n)}</span></button>`)+'</div>'};
+// Buch: Blatt k hat vorn G[2k], hinten G[2k+1]. Auf dem Handy wird Seite für Seite geblättert.
+const wide=matchMedia('(min-width:761px)'),calm=matchMedia('(prefers-reduced-motion:reduce)');
+let G=[],cur=0,anim=null,dirty=false,open=false;
+function build(){G=[{k:'cover'},{k:'toc'}];S.forEach((s,i)=>pagesOf(s).forEach((p,j)=>G.push({k:'p',s,i,j,t:p.t,a:p.a})));if(!(G.length%2))G.push({k:'blank'});G.push({k:'back'})}
+const last=()=>wide.matches?G.length/2:G.length-1,toView=g=>wide.matches?Math.ceil(g/2):g,shown=v=>wide.matches?[G[2*v-1],G[2*v]]:[G[v]];
+const sheet=()=>{const b=$('scene').clientWidth-(wide.matches?64:40),two=wide.matches?2:1,per=st.per,col=per==4?2:per==12&&wide.matches?4:3,row=per/col,gap=wide.matches?8:5;
+ const hi=Math.max(600,innerHeight-130),cw=(hi-48-gap*(row-1))/row*63/88;
+ const W=Math.floor(Math.min(b/two,Math.max(cw,112)*col+gap*(col-1)+20)),cell=(W-20-gap*(col-1))/col;return{W,H:Math.ceil(cell*88/63*row+gap*(row-1)+48),col,cell}};
+let M=null;
+const fan=`<svg viewBox="0 0 220 170" aria-hidden="true"><g stroke="#183238" stroke-width="4"><rect x="72" y="22" width="78" height="110" rx="9" fill="#1c65b3" transform="rotate(-20 111 150)"/><rect x="72" y="22" width="78" height="110" rx="9" fill="#b8342c" transform="rotate(20 111 150)"/><rect x="72" y="16" width="78" height="110" rx="9" fill="#f3faf7"/><path d="M111 42l9 19 21 3-15 15 4 21-19-10-19 10 4-21-15-15 21-3z" fill="#2a7433"/></g></svg>`;
+function page(g,left){if(!g)return'';
+ if(g.k=='cover')return`<button class="pg cov" data-open="1">${fan}<strong>Palworld<br>Sammelordner</strong><span>Antippen zum Aufschlagen</span></button>`;
+ if(g.k=='back')return`<button class="pg cov back ${left?'l':''}" data-close="1"><strong>Ende des Ordners</strong><span>Antippen zum Zuklappen</span></button>`;
+ const c=`pg ${left?'l':''}`;
+ if(g.k=='toc')return`<div class="${c} toc"><h2>Inhalt</h2><ol>${S.map((s,i)=>{const a=cards(s),h=a.filter(cnt).length;return`<li><button data-i="${i}"><span>${esc(s.name)}</span><span>${h}/${a.length}</span><u style="--w:${h/a.length*100}%"></u></button></li>`}).join('')}</ol></div>`;
+ if(g.k=='blank')return`<div class="${c}"><h3>Platz für neue Karten</h3></div>`;
+ return`<div class="${c}"><h3>${g.s.id}, Seite ${g.j+1}: ${g.t}</h3><div class="grid" style="grid-template-columns:repeat(${M.col},minmax(0,1fr));grid-auto-rows:${M.cell*88/63}px">${g.a.map(pocket).join('')}${'<div class="slot"></div>'.repeat(st.per-g.a.length)}</div></div>`}
+const edge=n=>Math.round(3+Math.min(1,n/(G.length/2))*9)+'px';
+function base(a,b,v){const w=M.W,n=wide.matches;
+ return n?`${a?`<div class="half L" style="left:0;width:${w}px;--a:${edge(v)}">${page(a,1)}<div class="shade"></div></div>`:''}${b?`<div class="half R" style="left:${w}px;width:${w}px;--a:${edge(G.length/2-v)}">${page(b)}<div class="shade"></div></div>`:''}${a&&b?'<div id="rings">'+'<i></i>'.repeat(4)+'</div>':''}`
+ :b?`<div class="half R" style="left:0;width:${w}px;--a:${edge((G.length-v)/2)}">${page(b)}<div class="shade"></div></div>`:''}
+const shift=v=>wide.matches?(v<=0?-M.W/2:v>=last()?M.W/2:0):0;
+function size(){M=sheet();const b=$('book');b.style.width=M.W*(wide.matches?2:1)+'px';b.style.height=M.H+'px'}
+function book(){size();cur=Math.max(0,Math.min(cur,last()));$('book').style.transform=`translateX(${shift(cur)}px)`;
+ const t=document.querySelector('.toc')?.scrollTop;$('book').innerHTML=wide.matches?base(G[2*cur-1],G[2*cur],cur):base(null,G[cur],cur);if(t&&document.querySelector('.toc'))document.querySelector('.toc').scrollTop=t}
+// Umblättern: f läuft von 0 (liegt rechts) bis 1 (liegt links)
+function lift(to){const fw=to>cur,lo=Math.min(cur,to),hi=Math.max(cur,to),w=M.W,n=wide.matches;
+ const f=n?G[2*lo]:G[lo],b=n?G[2*hi-1]:{k:'blank'};
+ $('book').innerHTML=(n?base(G[2*lo-1],G[2*hi],cur):base(null,G[hi],cur))+`<div class="leaf" inert style="left:${n?w:0}px;width:${w}px"><div class="face">${page(f)}<div class="shade"></div></div><div class="face bk">${page(b,1)}<div class="shade"></div></div></div>`;
+ $('book').style.transform=`translateX(${shift(to)}px)`;
+ anim={to,fw,f:fw?0:1,leaf:$('book').querySelector('.leaf'),sh:[...$('book').querySelectorAll('.leaf .shade')],un:[...$('book').querySelectorAll('.half .shade')]};pose(anim.f)}
+function pose(f){anim.f=f;const s=Math.sin(f*Math.PI);anim.leaf.style.transform=`rotateY(${-180*f}deg) rotateZ(${-1.2*s}deg)`;anim.sh.forEach(x=>x.style.opacity=s*.42);anim.un.forEach(x=>x.style.opacity=s*.28)}
+function land(end){const a=anim,from=a.f,t0=performance.now(),T=Math.max(180,(end==(a.fw?1:0)?820:500)*Math.abs(end-from));
+ const done=()=>{if((end==1)==a.fw)cur=a.to;anim=null;note();draw()};
+ if(calm.matches)return done();
+ const k=t=>{const x=Math.min(1,Math.max(0,(t-t0)/T)),e=x<.5?2*x*x:1-((2-2*x)**2)/2;pose(from+(end-from)*e);x<1?requestAnimationFrame(k):done()};requestAnimationFrame(k)}
+function turn(to){if(anim)return;to=Math.max(0,Math.min(to,last()));if(to==cur)return;lift(to);land(anim.fw?1:0)}
+let want=-1;
+function note(){const v=shown(cur).filter(x=>x&&x.k=='p'),g=v.find(x=>x.i==want)||v[0];want=-1;if(g){st.sec=g.i;st.pg=g.j;st.at=g.a[0].k}else if(shown(cur).some(x=>x?.k=='toc'))st.at='toc';open=cur>0&&cur<last()}
+function place(){const c=G.findIndex(g=>g.k=='p'&&g.i==st.sec&&g.a.some(x=>x.k==st.at));if(st.at=='toc')return 1;if(c>0)return c;const i=G.findIndex(g=>g.k=='p'&&g.i==st.sec&&g.j==(st.at?0:st.pg));return st.at||st.sec||st.pg?Math.max(1,i):1}
+function draw(){if(anim){dirty=true;return}dirty=false;
+ const all=S.flatMap(cards),h=all.filter(cnt).length,dup=all.reduce((a,c)=>a+Math.max(0,cnt(c)-1),0);
+ if(ready)$('sum').textContent=`${h} von ${all.length} Karten, ${Math.floor(h/all.length*100)} % komplett`+(dup?`, ${dup} doppelt`:'');
+ const vis=shown(cur).filter(g=>g?.k=='p'),s=vis.length?S[st.sec]:null,sx=$('secs').scrollLeft;
+ $('secs').innerHTML=S.map((x,i)=>{const a=cards(x);return`<button data-i="${i}" aria-pressed="${!!s&&i==st.sec}">${esc(x.name)}<small>${x.id}, ${a.filter(cnt).length}/${a.length}</small></button>`}).join('');$('secs').scrollLeft=sx;
+ $('bar').style.visibility=s?'':'hidden';
+ if(s){const n=pagesOf(s).length;$('name').textContent=s.name;$('info').textContent=s.id=='EPR'?`EPR, laufend erweitert, ${n} Ordnerseiten`:`${s.id}, erschienen ${s.date}, ${n} Ordnerseiten`;$('deck').disabled=!ready||sure(s).every(cnt)}
+ const q=norm(st.q);$('hits').hidden=!q;$('bind').hidden=!!q;if(!q)book();
+ $('pos').textContent=cur==0?'Zugeklappt':cur==last()?'Rückseite':vis.length?vis.map(g=>`${g.s.id} S. ${g.j+1}`).join(' und '):'Inhalt';
+ $('prev').disabled=!cur;$('next').disabled=cur>=last();$('next').textContent=cur?'Weiter':'Aufschlagen';
+ if(q){const r=S.flatMap(x=>pagesOf(x).flatMap((p,i)=>p.a.map((c,j)=>({c,i,j})))).filter(({c})=>norm(c.k+c.n).includes(q));
+  $('hits').innerHTML=r.slice(0,40).map(({c,i,j})=>`<li><div class="dot ${c.c}"></div><div>${esc(c.n)}<small>${c.k} (${c.r}): Abschnitt ${c.s}, Seite ${i+1}, Fach ${j+1}</small></div>${qty(c)}<button class="go" data-go="${c.k}" data-gs="${c.s}">Im Ordner zeigen</button></li>`).join('')+(r.length>40?`<li>${r.length-40} weitere Treffer, bitte genauer suchen.</li>`:'')||'<li>Keine Karte gefunden. Prüfe die Nummer unten links auf der Karte.</li>'}
+ $('miss').value=ready?S.map(x=>{const m=cards(x).filter(c=>!cnt(c));return m.length?`${x.name} (${x.id}), ${m.length} fehlen\n`+m.map(c=>`${c.k}  ${c.n}`).join('\n'):`${x.name} (${x.id}): komplett`}).join('\n\n'):'';
+ just='';keep();
+}
+const busy={},again={};
+async function save(id){if(busy[id]){again[id]=1;return}busy[id]=1;
+ try{do{again[id]=0;await db.doc('binder/'+id).set({own:{...own[id]}})}while(again[id]);$('msg').textContent=''}
+ catch(e){$('msg').textContent='Die letzte Änderung wurde nicht gespeichert. Bitte Seite neu laden und noch einmal versuchen.'}busy[id]=0}
+function add(s,k,d){if(!ready)return;const n=(own[s][k]||0)+d;if(n>0)own[s][k]=n;else delete own[s][k];if(d>0&&n==1)just=k;draw();
+ const f=document.querySelector(`${st.q?'#hits':'#book'} [data-k="${k}"][data-d="${d}"]:not(:disabled)`)||document.querySelector(`${st.q?'#hits':'#book'} [data-k="${k}"]`);f&&f.focus({preventScroll:true});if(sel)view();save(s)}
+const jump=i=>{const g=G.findIndex(x=>x.k=='p'&&x.i==i),v=toView(g);want=i;if(v==cur){note();draw()}else turn(v)};
+let drag=null,skip=false;
+document.addEventListener('click',e=>{if(skip){skip=false;return}const b=e.target.closest('button');if(!b||anim)return;
+ if(b.dataset.ph){show(b.dataset.s,b.dataset.ph);return}
+ if(b.dataset.k)add(b.dataset.s,b.dataset.k,+b.dataset.d);
+ else if(b.dataset.open)turn(toView(place()));
+ else if(b.dataset.close)turn(0);
+ else if(b.dataset.go){const g=G.findIndex(x=>x.k=='p'&&x.s.id==b.dataset.gs&&x.a.some(c=>c.k==b.dataset.go));st.q=$('q').value='';draw();want=G[g].i;if(toView(g)==cur){note();draw()}else turn(toView(g));$('bar').scrollIntoView({block:'start'})}
+ else if(b.dataset.i){if(st.q){st.q=$('q').value='';draw()}jump(+b.dataset.i)}});
+$('prev').onclick=()=>turn(cur-1);$('next').onclick=()=>turn(cur?cur+1:toView(place()));
+document.addEventListener('keydown',e=>{if(st.q||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;if(e.key=='ArrowRight')turn(cur?cur+1:toView(place()));if(e.key=='ArrowLeft')turn(cur-1)});
+const sc=$('scene');
+sc.addEventListener('pointerdown',e=>{skip=false;if(!anim&&e.button==0&&e.isPrimary)drag={x:e.clientX,y:e.clientY,on:0}});
+sc.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x;
+ if(!drag.on){if(Math.abs(dx)<12||Math.abs(dx)<Math.abs(e.clientY-drag.y))return;const to=dx<0?(cur?cur+1:toView(place())):cur-1;if(to<0||to>last()||calm.matches){drag=null;return}drag.on=1;drag.x=e.clientX;try{sc.setPointerCapture(e.pointerId)}catch(x){}lift(to);return}
+ const r=Math.max(0,Math.min(1,(anim.fw?-dx:dx)/(M.W*(wide.matches?1.6:.9))));pose(anim.fw?r:1-r);drag.v=e.clientX-(drag.px??e.clientX);drag.px=e.clientX});
+const drop=e=>{if(!drag)return;const d=drag;drag=null;if(!d.on)return;skip=true;setTimeout(()=>skip=false,60);const r=anim.fw?anim.f:1-anim.f,flick=(anim.fw?-1:1)*(d.v||0)>4,go=e.type=='pointerup'&&(r>.35||flick);land(go==anim.fw?1:0)};
+sc.addEventListener('pointerup',drop);sc.addEventListener('pointercancel',drop);
+$('q').oninput=e=>{st.q=e.target.value;draw()};
+const again2=()=>{build();cur=open?toView(place()):0;draw()};
+$('mode').onchange=e=>{st.mode=e.target.value;again2()};$('per').onchange=e=>{st.per=+e.target.value;again2()};
+$('deck').onclick=()=>{const s=S[st.sec];if(!ready)return;sure(s).forEach(c=>{own[s.id][c.k]=cnt(c)||1});draw();save(s.id)};
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('miss').value);$('copy').textContent='Kopiert'}catch(e){$('miss').focus();$('miss').select();$('copy').textContent='Markiert, jetzt kopieren'}setTimeout(()=>$('copy').textContent='Liste kopieren',2500)};
+wide.addEventListener('change',()=>{if(anim){anim.leaf.remove();anim=null}drag=null;again2()});
+let rw=0;const ro=new ResizeObserver(()=>{const w=$('scene').clientWidth;if(w&&w!=rw){rw=w;if(!anim&&!st.q)book()}});
+function start(d){Object.assign(st,d||{});$('q').value=st.q;$('mode').value=st.mode;$('per').value=st.per;build();open=!!d?.open;cur=open?toView(place()):0;draw();ro.observe($('scene'))}
+const hot=window.claude?.hot;hot?.snapshot?.(()=>({...st,open}));if(hot?.ready)hot.ready(start);else start(hot?.data);
+// Fotos: ein Dokument je Karte in photos/, das Bild selbst liegt als Datei beim Ordner
+let sel=null,assets=null,C=null,working=false;const dlg=$('dlg'),cv=$('cv'),cx=cv.getContext('2d'),say=t=>$('dmsg').textContent=t;
+const noPic=()=>{const a=S.flatMap(cards).filter(c=>cnt(c)),i=a.indexOf(sel);return[...a.slice(i+1),...a.slice(0,Math.max(0,i))].find(c=>!pic(c))};
+function view(){const c=sel,u=pic(c);$('view').hidden=false;$('crop').hidden=true;$('view').style.display='grid';
+ $('dname').textContent=c.n;$('dnum').textContent=`${c.k} (${c.r})`;$('card').className=c.c;$('card').innerHTML=u?`<img src="${u}" alt="Dein Foto der Karte">`:cam+'<span>Noch kein Foto</span>';
+ $('dq').innerHTML=qty(c);$('orig').href='https://palpedia.com/ocg/'+(/^[\w –-]+$/.test(c.n)?'cards/'+c.n.toLowerCase().replace(/[^a-z0-9]+/g,'-'):'sets/'+(c.s=='EPR'?'pr2026':c.s.toLowerCase()));$('pick').hidden=!assets||!ready;$('ddel').hidden=!u||!assets;$('ddel').textContent='Foto löschen';$('dnext').hidden=!noPic();
+ $('pick').querySelector('label').firstChild.textContent=u?'Neues Foto':'Foto machen'}
+function show(s,k){const x=S.find(x=>x.id==s);sel=[...x.base,...x.par].find(c=>c.k==k);if(!sel)return;say('');view();if(!dlg.open)dlg.showModal()}
+function paint(){const q=C.r%2,iw=q?C.h:C.w,ih=q?C.w:C.h,b=Math.max(630/iw,880/ih)*C.z;cx.setTransform(1,0,0,1,0,0);cx.fillStyle='#06242a';cx.fillRect(0,0,630,880);cx.translate(315+C.x,440+C.y);cx.rotate(C.r*Math.PI/2+C.a*Math.PI/180);cx.scale(b,b);cx.drawImage(C.im,-C.w/2,-C.h/2)}
+async function load(e){const f=e.target.files[0];e.target.value='';if(!f)return;say('');const u=URL.createObjectURL(f);
+ try{const i=new Image();i.src=u;await i.decode();const k=Math.min(1,2200/Math.max(i.naturalWidth,i.naturalHeight)),o=document.createElement('canvas');o.width=Math.round(i.naturalWidth*k);o.height=Math.round(i.naturalHeight*k);o.getContext('2d').drawImage(i,0,0,o.width,o.height);
+  C={im:o,w:o.width,h:o.height,x:0,y:0,z:1,a:0,r:o.width>o.height?1:0};$('cz').value=1;$('ca').value=0;$('view').style.display='none';$('crop').hidden=false;paint()}
+ catch(x){say('Dieses Bild lässt sich nicht öffnen. Nimm ein Foto im Format JPG oder PNG.')}finally{URL.revokeObjectURL(u)}}
+$('fcam').onchange=$('fgal').onchange=load;
+const zoom=z=>{const n=Math.max(.5,Math.min(5,z)),k=n/C.z;C.x*=k;C.y*=k;C.z=n;$('cz').value=n;paint()};
+$('cz').oninput=e=>zoom(+e.target.value);$('ca').oninput=e=>{C.a=+e.target.value;paint()};$('crot').onclick=()=>{C.r=(C.r+1)%4;[C.x,C.y]=[-C.y,C.x];paint()};
+const pts=new Map(),gap2=()=>{const[a,b]=[...pts.values()];return Math.hypot(a.x-b.x,a.y-b.y)||1};
+cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);pts.set(e.pointerId,{x:e.clientX,y:e.clientY})};
+cv.onpointermove=e=>{const o=pts.get(e.pointerId);if(!o||!C||working)return;const k=630/cv.clientWidth,g=pts.size==2?gap2():0;C.x+=(e.clientX-o.x)*k/pts.size;C.y+=(e.clientY-o.y)*k/pts.size;pts.set(e.pointerId,{x:e.clientX,y:e.clientY});g?zoom(C.z*gap2()/g):paint()};
+cv.onpointerup=cv.onpointercancel=e=>pts.delete(e.pointerId);cv.addEventListener('wheel',e=>{e.preventDefault();if(C&&!working)zoom(C.z*Math.exp(-e.deltaY/600))},{passive:false});
+$('cno').onclick=()=>{if(!working){C=null;say('');view()}};
+const why=e=>({quota_or_state:'Der Speicher für Fotos ist voll.',rate_limited:'Das ging zu schnell. Warte kurz und speichere noch einmal.',upstream_auth:'Bitte lade die Seite neu.',too_large:'Das Foto ist zu groß.'})[e?.code]||'Das Foto wurde nicht gespeichert. Versuch es noch einmal.';
+async function put(b){try{return await assets.upload(b,{type:'image/jpeg'})}catch(e){if(e?.code!='store_unavailable')throw e;await new Promise(r=>setTimeout(r,1200));return assets.upload(b,{type:'image/jpeg'})}}
+const lock=(on,t)=>{working=on;for(const i of['cok','cno','crot','cz','ca','dx','ddel'])$(i).disabled=on;$('cok').textContent=on&&t?t:'Foto speichern'};
+$('cok').onclick=async()=>{if(working||!C)return;const c=sel,id=pid(c),old=photo[id];lock(true,'Wird gespeichert …');say('');let up=null;
+ try{paint();const b=await new Promise((y,n)=>cv.toBlob(x=>x?y(x):n(0),'image/jpeg',.88));up=await put(b);await db.doc('photos/'+id).set({img:up.id});photo[id]=up.id;C=null;
+  if(old&&old!=up.id)assets.delete(old).catch(()=>{});if(!cnt(c))add(c.s,c.k,1);lock(false);view();draw();say('Foto gespeichert.')}
+ catch(e){if(up&&photo[id]!=up.id)assets.delete(up.id).catch(()=>{});lock(false);say(why(e))}};
+$('ddel').onclick=async()=>{if(working)return;if($('ddel').textContent=='Foto löschen'){$('ddel').textContent='Wirklich löschen?';return}
+ const id=pid(sel),old=photo[id];lock(true);try{await db.doc('photos/'+id).delete();delete photo[id];assets.delete(old).catch(()=>{});lock(false);view();draw();say('Foto gelöscht.')}catch(e){lock(false);view();say('Das Foto wurde nicht gelöscht. Versuch es noch einmal.')}};
+$('dnext').onclick=()=>{const n=noPic();if(n)show(n.s,n.k)};
+$('dx').onclick=()=>dlg.close();dlg.addEventListener('cancel',e=>{if(working)e.preventDefault()});dlg.addEventListener('close',()=>{sel=null;C=null;say('')});
+$('big').onpointermove=e=>{if(calm.matches)return;const r=$('big').getBoundingClientRect();$('card').style.transform=`rotateY(${((e.clientX-r.left)/r.width-.5)*26}deg) rotateX(${(.5-(e.clientY-r.top)/r.height)*18}deg)`};$('big').onpointerleave=()=>$('card').style.transform='';
+document.addEventListener('error',e=>{const m=e.target.tagName=='IMG'&&/\/_blob\/([\w-]+)$/.exec(e.target.src);if(m&&!bad.has(m[1])){bad.add(m[1]);draw();if(sel&&!C)view()}},true);
+(async()=>{try{assets=window.claude?await claude.use('assets'):null}catch(e){}if(sel&&!C)view()})();
+const sm=t=>$('smsg').textContent=t;
+$('sexp').onclick=async()=>{try{const u=URL.createObjectURL(await sicherung.erstellen()),a=document.createElement('a'),d=new Date();a.href=u;a.download=`palworld-sammlung-${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(u),60000);sm('Sicherung erstellt. Du findest sie bei deinen Downloads.')}catch(e){sm('Die Sicherung hat nicht geklappt. Versuch es noch einmal.')}};
+$('simp').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;let x;try{x=await sicherung.lesen(f)}catch(err){sm('Das ist keine gültige Sicherung des Sammelordners.');return}
+ if(!confirm(`Die Sicherung enthält ${x.karten} Karten und ${x.bilder} Fotos. Sie ersetzt alles, was hier gespeichert ist. Fortfahren?`))return;
+ try{await sicherung.einspielen(x);sm(`Fertig: ${x.karten} Karten und ${x.bilder} Fotos eingespielt.`)}catch(err){sm('Das Einspielen hat nicht geklappt. Deine bisherige Sammlung ist unverändert.')}};
+const slow=setTimeout(()=>{$('sum').textContent='Sammlung noch nicht geladen';$('msg').textContent='Deine gespeicherte Sammlung ist gerade nicht erreichbar. Abhaken geht, sobald sie geladen ist.'},10000);
+(async()=>{try{db=window.claude?await claude.use('db'):null;if(!db)throw 0;
+ db.collection('binder').onSnapshot(sn=>{if(sn.metadata?.fromCache&&!ready)return;
+  const got={};sn.docs.forEach(x=>got[x.id]=x.data()?.own||{});
+  S.forEach(s=>{if(busy[s.id])return;const o={};for(const[k,v]of Object.entries(got[s.id]||{}))if(Number.isInteger(v)&&v>0)o[k]=v;own[s.id]=o});
+  clearTimeout(slow);if(!ready)$('msg').textContent='';ready=true;draw()},()=>{$('msg').textContent='Die Sammlung konnte nicht geladen werden. Bitte Seite neu laden.'});
+ db.collection('photos').onSnapshot(sn=>{const n={};sn.docs.forEach(x=>{const i=x.data()?.img;if(/^[\w-]{8,64}$/.test(i))n[x.id]=i});if(JSON.stringify(n)==JSON.stringify(photo)||working)return;for(const k in photo)delete photo[k];Object.assign(photo,n);draw();if(sel&&!C)view()},()=>{$('msg').textContent='Deine Fotos konnten nicht geladen werden. Bitte Seite neu laden.'})
+ }catch(e){clearTimeout(slow);$('sum').textContent='Nur Ansicht';$('msg').textContent='Dieser Browser lässt kein Speichern zu. Öffne die Seite in einem normalen Fenster, nicht im privaten Modus.'}})();
+window.__S=S;
+}
+</script></body></html>
