@@ -31,6 +31,7 @@ header{display:grid;gap:12px;padding-bottom:4px}
 </style>
 <header>
 <h1>Palworld Sammelordner</h1>
+<p style="margin:0"><a href="kartenliste.html">Kartenliste</a> &nbsp; <a href="#vorlagen">Vorlagen zum Ausdrucken</a></p>
 <div id="sum">Sammlung wird geladen …</div>
 <p id="msg" role="status"></p>
 <div class="row"><input id="q" type="search" placeholder="Nummer oder Name, z. B. EBP01-025" aria-label="Karte suchen" autocomplete="off">
@@ -115,7 +116,7 @@ header{display:grid;gap:12px;padding-bottom:4px}
 <li>Fehlende Karten: Fach leer lassen. Doppelte gehören in eine Box, nicht in den Ordner.</li></ul></div>
 <div><h2>Sammlung sichern</h2><p>Deine Karten und Fotos liegen nur in diesem Browser. Lade ab und zu eine Sicherung herunter. Mit der Datei überträgst du die Sammlung auch auf ein anderes Gerät.</p>
 <div class="row"><button id="sexp">Sicherung herunterladen</button><label class="file alt" style="flex:0 1 auto">Sicherung einspielen<input id="simp" type="file" accept=".json,application/json"></label></div><p id="smsg" role="status" style="color:var(--hot)"></p></div>
-<div><h2>Zum Ausdrucken</h2><ul><li><a href="druck/platzhalter-dawn-of-palpagos.pdf">Platzhalter Dawn of Palpagos</a></li><li><a href="druck/platzhalter-starter-gruen-lila.pdf">Platzhalter Starter Grün/Lila</a></li><li><a href="druck/checkliste.pdf">Checkliste</a></li><li><a href="druck/cover-und-ordnerruecken.pdf">Cover und Ordnerrücken</a></li></ul><p>Beim Drucken „Tatsächliche Größe“ oder 100 % einstellen.</p></div>
+<div id="vorlagen"><h2>Vorlagen und Kartenlisten</h2><ul><li><a href="kartenliste.html">Kartenliste zum Durchsuchen</a></li><li><a href="kartenliste.csv" download>Kartenliste für Excel (CSV)</a></li><li><a href="druck/checkliste.pdf">Checkliste aller Sets</a></li><li><a href="druck/cover-und-ordnerruecken.pdf">Cover und Ordnerrücken</a></li><li><a href="druck/ordnerruecken-mit-figuren.pdf">Ordnerrücken mit Figuren</a></li></ul><h3>Platzhalter für leere Fächer</h3><ul><li><a href="druck/platzhalter-dawn-of-palpagos.pdf">Dawn of Palpagos</a></li><li><a href="druck/platzhalter-legends-awaken.pdf">Legends Awaken</a></li><li><a href="druck/platzhalter-starter-rot-blau.pdf">Starter Rot/Blau</a></li><li><a href="druck/platzhalter-starter-gruen-lila.pdf">Starter Grün/Lila</a></li><li><a href="druck/platzhalter-starter-rot-gruen.pdf">Starter Rot/Grün</a></li><li><a href="druck/platzhalter-starter-blau-lila.pdf">Starter Blau/Lila</a></li><li><a href="druck/platzhalter-sleeve-set-1.pdf">Sleeve &amp; Card Set 1</a></li><li><a href="druck/platzhalter-promos-2026.pdf">Promos 2026</a></li></ul><p>Beim Drucken „Tatsächliche Größe“ oder 100 % einstellen.</p></div>
 <div id="cbox"><h2>Coverbild</h2><p>Setz ein eigenes Bild auf den Einband. Am besten passt ein Hochformat.</p><div class="row"><label class="file alt" style="flex:0 1 auto">Bild wählen<input id="cimg" type="file" accept="image/*"></label><button id="cdel">Bild entfernen</button></div><p id="cmsg" role="status" style="color:var(--hot)"></p></div>
 </div></main>
 <style>
